@@ -10,13 +10,13 @@
 :root {
   --bg: #f5f6f8;
   --surface: #ffffff;
-  /* 2.28: Fontaine light palette (fontaine-theme skill). Expedite purple is the one deliberate extra. */
+  /* 2.28: Fontaine light palette (fontaine-theme skill). Expedite purple is the one deliberate extra. 2.32: secondary text is near-black, not gray (Drew's preference). */
   --surface2: #F0F1F3;
   --border: #E2E4E8;
   --border2: #D1D5DB;
   --text: #1A1A2E;
-  --muted: #5F6673;
-  --muted2: #5F6673;
+  --muted: #1A1A2E;
+  --muted2: #1A1A2E;
   --critical: #DC2626; --critical-bg: #FEF2F2; --critical-border: #FCA5A5;
   --high: #EA580C;    --high-bg: #FFF7ED;    --high-border: #FED7AA;
   --medium: #CA8A04;  --medium-bg: #FEFCE8;  --medium-border: #FDE68A;
@@ -444,7 +444,7 @@ select.ctrl-sel:focus { border-color: var(--accent2); }
 @media (max-width: 700px)  { .stats-row { grid-template-columns: repeat(2, 1fr); } .main { padding: 12px 14px; } }
 
 /* Revision 2: navigation and readable work surfaces */
-:root{--navy:#1e2a3a;--bg:#f5f6f8;--muted2:#5F6673}
+:root{--navy:#1e2a3a;--bg:#f5f6f8;--muted2:#1A1A2E}
 header{height:64px;padding:0 24px}.logo-text h1{font-size:17px}.logo-text p{color:#c6ced9}
 .hdr-meta{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d1d9e4}
 #supplier-bar{top:64px!important;margin-left:210px;padding:12px 24px!important;position:relative!important}
@@ -612,6 +612,39 @@ td{line-height:1.4}
 .chg-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:12px 16px;border:1px solid #86efac;background:#f0fdf4;border-radius:10px;font-size:13px;color:var(--text)}
 .chg-strip.alert{border-color:#fed7aa;background:#fff7ed}
 .pn-est{font-size:10px;color:var(--muted2);font-weight:400}   /* 2.23 */
+/* 2.34 Build Blockers + Supplier Sheets */
+.c-purple{color:#7C3AED;background:#F5F3FF;border-color:#C4B5FD}.c-yellow{color:#A16207;background:#FEFCE8;border-color:#FDE68A}
+.bb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;padding:12px 16px}
+.bb-kpi{display:flex;gap:12px;align-items:center;background:#FFFFFF;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.bb-ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex:none}
+.bb-kn{font-size:26px;font-weight:800;line-height:1.1}.bb-kl{font-weight:700;font-size:13px;color:#1A1A2E}.bb-ks{font-size:11.5px;color:#1A1A2E}
+.bb-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:0 16px 14px}
+.bb-card{min-width:0}.bb-card .tbl-wrap{overflow-x:auto}
+.bb-card{background:#FFFFFF;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.bb-ct{font-weight:700;font-size:14px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.bb-hint{font-weight:400;font-size:12px;margin-left:auto}
+.bb-sub{font-size:11.5px;color:#1A1A2E;font-weight:400}.bb-v{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bb-bp{margin:2px 0;white-space:nowrap;font-size:12px}
+.bb-do{font-size:12px;min-width:170px}
+.bb-tbl .nw{white-space:nowrap;font-size:12px}
+.tbl-wrap table.bb-tbl,.tbl-wrap table.ss-tbl{min-width:0;width:100%}
+.bb-seg{margin-left:auto;display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}.bb-seg button{border:0;background:#FFFFFF;padding:4px 10px;font-size:12px;cursor:pointer;color:#1A1A2E}.bb-seg button.on{background:#EFF6FF;color:#2563EB;font-weight:700}
+.ss-wrap{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;padding:14px 16px}
+.ss-list{border-right:1px solid var(--border);padding-right:12px}
+.ss-scroll{max-height:760px;overflow:auto}
+.ss-item{padding:8px 10px;border-radius:8px;cursor:pointer;margin-bottom:3px}.ss-item:hover{background:#F0F1F3}.ss-item.on{background:#EFF6FF;outline:1px solid #BFDBFE}
+.ss-name{font-weight:700;font-size:12.5px;color:#1A1A2E}.ss-cnt{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.ss-cnt .cchip{font-size:10.5px}
+.ss-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.ss-title{font-size:20px;font-weight:800;color:#1A1A2E}.ss-btns{display:flex;gap:8px}
+.ss-sec{margin:14px 0 4px;padding:6px 10px;border:1px solid;border-radius:6px;font-size:13px;display:flex;gap:10px;align-items:baseline}.ss-sec span{font-size:12px;color:#1A1A2E}
+.ss-tbl .nw{white-space:nowrap}
+@media (max-width:1100px){.ss-wrap{grid-template-columns:1fr}.ss-list{border-right:0}}
+/* 2.33 grouped menu */
+#dashboard .tab-bar{gap:2px;padding:18px 12px;overflow-y:auto}
+#dashboard .tab-bar .tab{padding:9px 12px}
+.tab-group{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#1A1A2E;padding:14px 12px 5px;border-top:1px solid var(--border);margin-top:8px}
+.tab-start{margin-top:auto;padding:12px 6px 4px;border-top:1px solid var(--border)}
+.tab-start label{display:block;font-size:11px;font-weight:600;color:#1A1A2E;margin-bottom:5px}
+.tab-start select{width:100%}
 /* 2.30 Where Used: checkbox dropdowns */
 .wu-dd{position:relative;display:inline-block}
 .wu-dd-btn{height:34px;padding:0 12px;font-size:13px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-family:inherit;cursor:pointer;min-width:130px;max-width:250px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none;outline:none}
@@ -640,7 +673,7 @@ td{line-height:1.4}
 .wu-mixed td{background:#FFF7ED}
 .wu-tbl .nw,.wu-tbl td:nth-child(2){white-space:nowrap}
 .tbl-wrap table.wu-tbl{min-width:820px}
-.cc-green.active{box-shadow:0 0 0 2px var(--low);border-color:var(--low)} .cc-gray.active{box-shadow:0 0 0 2px #5F6673;border-color:#5F6673}
+.cc-green.active{box-shadow:0 0 0 2px var(--low);border-color:var(--low)} .cc-gray.active{box-shadow:0 0 0 2px #1A1A2E;border-color:#1A1A2E}
 @media (max-width:1200px){.wu-grid{grid-template-columns:1fr}}
 /* 2.27 Trends */
 .tr-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:12px 16px}
@@ -658,7 +691,7 @@ td{line-height:1.4}
 .tr-legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 .tr-legend i.dash{height:0;border-top:2px dashed;background:none}
 .tr-plot{position:relative}.tr-svg{width:100%;height:auto;display:block}
-.tr-ax{font-size:10px;fill:#5F6673;font-family:'Segoe UI',system-ui,sans-serif}
+.tr-ax{font-size:10px;fill:#1A1A2E;font-family:'Segoe UI',system-ui,sans-serif}
 .tr-tip{position:absolute;display:none;background:#FFFFFF;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.08);pointer-events:none;min-width:160px;z-index:5}
 .tr-tip.show{display:block}.tr-tip .tt-row{display:flex;justify-content:space-between;gap:12px}
 .tr-empty{padding:40px;text-align:center;color:var(--muted2)}
@@ -673,7 +706,7 @@ td{line-height:1.4}
 .pu-tbl .nw{white-space:nowrap}
 .pu-tbl .cchip{margin-bottom:2px}
 .pu-short{color:#DC2626;background:#FFFFFF;border-color:#FCA5A5}
-.pu-edge{color:#5F6673;background:#F0F1F3;border-color:#E2E4E8}
+.pu-edge{color:#1A1A2E;background:#F0F1F3;border-color:#E2E4E8}
 .pu-opt{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .tbl-wrap table.pu-tbl{min-width:1180px}
 .pu-tbl .status-select{min-width:0;width:112px}
@@ -816,10 +849,13 @@ table:has(#table-body) td:last-child .status-select, table:has(#late-po-body) td
 .fw-x{background:none;border:none;color:#CA8A04;cursor:pointer;font-size:14px;padding:0 2px}
 .ss-sub{color:var(--muted2);font-weight:400}
 
+/* 2.34 (12/15): Build Blockers tab (parts holding up the most trailers, Clears alone, Almost clear trailers, trailer panel, export) and Supplier Sheets tab (per supplier: order / pull in / push out-cancel, search, export); both in Open the dashboard on. */
+/* 2.33 (12/15): menu grouped into Buy / Production / Track (All Parts under Track), emoji icons dropped from the menu; Open the dashboard on (per browser); reloads keep the current tab. */
+/* 2.32 (12/15): no gray text: --muted / --muted2 and every former #5F6673 are now near-black #1A1A2E (labels are told apart by size and weight); email too. */
 /* 2.31 (12/14): Where Used Lines/Family dropdowns start with every box ticked (= all); untick to leave some out; All / None links; button reads All / None / All except X / n of N. */
 /* 2.30 (12/14): Where Used: Lines and Family checkbox dropdowns (family = first word of model, EQn → EQ, "x Axle"), Future only (due today or later and WIP 0%), Family column, Clear filters. */
 /* 2.29 (12/14): 🔎 Where Used tab: a part's open trailers marked Yes / No / Unknown from the MRP's sales-order lists, by-model summary with Mixed flag, close-number suggestions, Excel export; Where used → link in part details. */
-/* 2.28 (11/24): Fontaine palette pass: navy #1E2A3A, muted #5F6673, text #1A1A2E, borders #E2E4E8, surface2 #F0F1F3, HIGH orange #EA580C, MEDIUM yellow #CA8A04, LOW green #16A34A, blue #2563EB; Segoe UI instead of Inter (no Google Fonts download). Expedite stays purple. */
+/* 2.28 (11/24): Fontaine palette pass: navy #1E2A3A, muted #1A1A2E, text #1A1A2E, borders #E2E4E8, surface2 #F0F1F3, HIGH orange #EA580C, MEDIUM yellow #CA8A04, LOW green #16A34A, blue #2563EB; Segoe UI instead of Inter (no Google Fonts download). Expedite stays purple. */
 /* 2.27 (11/23): 📈 Trends tab: parts short now / Critical / Expedite and trailers at risk (overall and per line) over time, recorded every weekday by the server cron (api/reports.js op=cron → reports/history.json, sealed with the team key); trendSnapshot(); admin Record today now; Excel export. */
 /* 2.26 (11/20): defaults: shortages dated by the schedule; excluded lines 0003, 0019, 0041, 0045, FAST, 0069. Both settings reset once in every browser (new localStorage keys); scheduled emails default to Schedule. */
 /* 2.25 (11/20): Push Out / Cancel tab (puBuild): open PO deliveries matched first-in first-out to demand; Cancel / Reduce qty / Push out with suggested qty and date, statuses, Excel export, part panel; reads the MRP's Excess Obsolete sheet for last receipt/usage. */
@@ -995,25 +1031,31 @@ table:has(#table-body) td:last-child .status-select, table:has(#late-po-body) td
 <div id="dashboard">
   <div class="tab-bar">
     <div class="tab active" id="tab-overview" onclick="switchTab('overview')">Overview</div>
+    <div class="tab-group">Buy</div>
     <div class="tab" id="tab-actions" onclick="switchTab('actions')">
       Purchasing Queue <span class="tab-badge" id="actions-badge">0</span>
-    </div>
-    <div class="tab" id="tab-changes" onclick="switchTab('changes')">What Changed <span class="tab-badge" id="changes-badge" style="background:#fff7ed;color:#EA580C;border-color:#fed7aa">0</span></div>
-    <div class="tab" id="tab-parts" onclick="switchTab('parts')">All Parts</div>
-    <div class="tab" id="tab-trends" onclick="switchTab('trends')">📈 Trends</div>
-    <div class="tab" id="tab-schedule" onclick="switchTab('schedule')">
-      🚛 Trailers at Risk <span class="tab-badge" id="schedule-badge" style="background:#fff7ed;color:#EA580C;border-color:#fed7aa">0</span>
-    </div>
-    <div class="tab" id="tab-mismatch" onclick="switchTab('mismatch')">
-      📅 Sage vs Schedule <span class="tab-badge" id="mismatch-badge" style="background:#FEF2F2;color:#DC2626;border-color:#FCA5A5">0</span>
     </div>
     <div class="tab" id="tab-late-po" onclick="switchTab('late-po')">
       Expedite <span class="tab-badge" id="late-po-badge" style="background:var(--expedite-bg);color:var(--expedite);border-color:var(--expedite-border)">0</span>
     </div>
-    <div class="tab" id="tab-whereused" onclick="switchTab('whereused')">🔎 Where Used</div>
     <div class="tab" id="tab-pushout" onclick="switchTab('pushout')">
       Push Out / Cancel <span class="tab-badge" id="pushout-badge" style="background:#EFF6FF;color:#2563EB;border-color:#BFDBFE">0</span>
     </div>
+    <div class="tab" id="tab-suppliers" onclick="switchTab('suppliers')">Supplier Sheets</div>
+    <div class="tab-group">Production</div>
+    <div class="tab" id="tab-schedule" onclick="switchTab('schedule')">
+      Trailers at Risk <span class="tab-badge" id="schedule-badge" style="background:#fff7ed;color:#EA580C;border-color:#fed7aa">0</span>
+    </div>
+    <div class="tab" id="tab-blockers" onclick="switchTab('blockers')">Build Blockers</div>
+    <div class="tab" id="tab-mismatch" onclick="switchTab('mismatch')">
+      Sage vs Schedule <span class="tab-badge" id="mismatch-badge" style="background:#FEF2F2;color:#DC2626;border-color:#FCA5A5">0</span>
+    </div>
+    <div class="tab" id="tab-whereused" onclick="switchTab('whereused')">Where Used</div>
+    <div class="tab-group">Track</div>
+    <div class="tab" id="tab-changes" onclick="switchTab('changes')">What Changed <span class="tab-badge" id="changes-badge" style="background:#fff7ed;color:#EA580C;border-color:#fed7aa">0</span></div>
+    <div class="tab" id="tab-trends" onclick="switchTab('trends')">Trends</div>
+    <div class="tab" id="tab-parts" onclick="switchTab('parts')">All Parts</div>
+    <div class="tab-start" title="Saved in this browser"><label for="start-tab-sel">Open the dashboard on</label><select id="start-tab-sel" class="ctrl-sel" onchange="setStartTab(this.value)"></select></div>
   </div>
 
   <div class="main"><div id="workspace-context"><div><h2 id="workspace-title">Overview</h2><p id="workspace-sub">Purchasing priorities and production exposure</p></div><span style="display:flex;gap:10px;align-items:center"><span id="date-mode-chip" class="mm-chip" onclick="v2Data()" title="Change in Data &amp; Settings" style="display:none"></span><span id="saved-status" class="saved-status" onclick="v2Data()"></span></span></div>
@@ -1279,6 +1321,8 @@ table:has(#table-body) td:last-child .status-select, table:has(#late-po-body) td
     <div id="view-mismatch" style="display:none"><div class="sched-card" id="mm-root"></div></div>
     <div id="view-pushout" style="display:none"><div class="sched-card" id="pu-root"></div></div>
     <div id="view-trends" style="display:none"><div class="sched-card" id="tr-root"></div></div>
+    <div id="view-blockers" style="display:none"><div class="sched-card" id="bb-root"></div></div>
+    <div id="view-suppliers" style="display:none"><div class="sched-card" id="ss-root"></div></div>
     <div id="view-whereused" style="display:none"><div class="sched-card" id="wu-root"></div></div>
 
     <!-- LATE PO TAB -->
@@ -2538,12 +2582,12 @@ function parseScheduleRaw(raw, fileName){
   if(allData.length && dateMode==='schedule' && window.lastRawData && window.lastRawData.length){
     // 2.22: shortages are dated by the schedule, so a new schedule means recalculating them
     allData=processRaw(window.lastRawData, window.lastRawFile||window.lastRawFileName);
-    if(document.getElementById('dashboard').style.display!=='none'){ setupDashboard(); setTimeout(()=>switchTab('schedule'),0); }
+    if(document.getElementById('dashboard').style.display!=='none'){ setupDashboard(); setTimeout(()=>switchTab(window.__curTab||getStartTab()),0); }   // 2.33: stay on the current tab
   } else if(allData.length){
     const enriched=buildScheduleFromMRP(allData,trailers);
     setupSchedule(enriched);
     if(document.getElementById('dashboard').style.display!=='none'){
-      switchTab('schedule');
+      switchTab(window.__curTab||getStartTab());   // 2.33: stay on the current tab
     }
   }
 }
@@ -2669,7 +2713,8 @@ function setupDashboard(){
   // Build chart and switch tab after DOM updates
   requestAnimationFrame(()=>{
     buildChart();
-    switchTab('overview');
+    fillStartTab();
+    const _t=window.__curTab||getStartTab(); switchTab(_t); window.__curTab=_t; window.__dashReady=true;   // 2.33: first load opens on the chosen tab; later reloads stay put
     // Double-check schedule data after render
     if(window.scheduleBase && window.scheduleBase.length && scheduleData.length===0){
       const rebulit2=buildScheduleFromMRP(allData, window.scheduleBase);
@@ -2691,7 +2736,7 @@ function setupDashboard(){
 // ═══════════════════════════════════════════════════════
 //  TAB SWITCHING
 // ═══════════════════════════════════════════════════════
-const TAB_TITLES={overview:['Overview','Purchasing priorities and production exposure'],actions:['Purchasing Queue','Order, expedite and track follow-up'],parts:['All Flagged Parts','Search, filter and investigate'],schedule:['Trailers at Risk','Trailers that will be short of parts, and the parts blocking them'],'late-po':['Expedite','Open POs that arrive after the part goes short — call to pull them in'],changes:['What Changed','Changes inside lead time since an earlier MRP'],whereused:['Where Used','Which upcoming trailers have a part on their bill of materials in Sage'],trends:['Trends','Parts short now and trailers at risk over time, recorded every weekday morning'],pushout:['Push Out / Cancel','Open POs arriving before they’re needed, or not needed at all'],mismatch:['Sage vs Schedule','Trailers where Sage’s parts dates and the production schedule disagree']};
+const TAB_TITLES={overview:['Overview','Purchasing priorities and production exposure'],actions:['Purchasing Queue','Order, expedite and track follow-up'],parts:['All Flagged Parts','Search, filter and investigate'],schedule:['Trailers at Risk','Trailers that will be short of parts, and the parts blocking them'],'late-po':['Expedite','Open POs that arrive after the part goes short — call to pull them in'],changes:['What Changed','Changes inside lead time since an earlier MRP'],blockers:['Build Blockers','The short parts holding up the most trailers, and trailers one or two parts from buildable'],suppliers:['Supplier Sheets','Everything to do with one supplier on one page: order, pull in, push out'],whereused:['Where Used','Which upcoming trailers have a part on their bill of materials in Sage'],trends:['Trends','Parts short now and trailers at risk over time, recorded every weekday morning'],pushout:['Push Out / Cancel','Open POs arriving before they’re needed, or not needed at all'],mismatch:['Sage vs Schedule','Trailers where Sage’s parts dates and the production schedule disagree']};
 // ═══════════════════════════════════════════════════════
 //  2.25 PUSH OUT / CANCEL: open POs that arrive before they are needed, or are not needed at all
 // ═══════════════════════════════════════════════════════
@@ -3044,8 +3089,8 @@ function trRender(){
       <div class="tr-legend"><span><i style="background:#DC2626"></i>Short now</span><span><i class="dash" style="border-color:#DC2626"></i>Critical</span><span><i class="dash" style="border-color:#7C3AED"></i>Expedite</span></div>
       <div class="tr-plot">${trChart('trA', days, [{k:'shortNow',label:'Short now',color:'#DC2626',bold:true},{k:'CRITICAL',label:'Critical',color:'#DC2626',dash:true},{k:'EXPEDITE',label:'Expedite',color:'#7C3AED',dash:true,w:2.2}])}</div></div>
     <div class="tr-card"><div class="tr-ct">Trailers at risk${L?' · '+lrEsc(L):''}</div><div class="tr-cs">Open trailers due in the next ${tw} weeks or overdue: how many have a short part, how many of those are overdue, and how many different parts block them</div>
-      <div class="tr-legend"><span><i style="background:#EA580C"></i>At risk</span><span><i class="dash" style="border-color:#5F6673"></i>Open trailers</span><span><i class="dash" style="border-color:#DC2626"></i>Overdue at risk</span><span><i class="dash" style="border-color:#CA8A04"></i>Parts blocking</span></div>
-      <div class="tr-plot">${trChart('trB', days, [{k:'risk',label:'At risk',color:'#EA580C',bold:true},{k:'open',label:'Open trailers',color:'#5F6673',dash:true},{k:'overdue',label:'Overdue at risk',color:'#DC2626',dash:true},{k:'blockers',label:'Parts blocking',color:'#CA8A04',dash:true}])}</div></div>
+      <div class="tr-legend"><span><i style="background:#EA580C"></i>At risk</span><span><i class="dash" style="border-color:#1A1A2E"></i>Open trailers</span><span><i class="dash" style="border-color:#DC2626"></i>Overdue at risk</span><span><i class="dash" style="border-color:#CA8A04"></i>Parts blocking</span></div>
+      <div class="tr-plot">${trChart('trB', days, [{k:'risk',label:'At risk',color:'#EA580C',bold:true},{k:'open',label:'Open trailers',color:'#1A1A2E',dash:true},{k:'overdue',label:'Overdue at risk',color:'#DC2626',dash:true},{k:'blockers',label:'Parts blocking',color:'#CA8A04',dash:true}])}</div></div>
   </div>
   <div class="tbl-wrap"><table class="chg-week tr-tbl"><thead><tr><th>Date</th><th>MRP</th><th class="num">Short now</th><th class="num">Critical</th><th class="num">Expedite</th><th class="num">Flagged parts</th><th class="num">Trailers at risk${L?' ('+lrEsc(L)+')':''}</th><th class="num">Open trailers</th><th class="num">Overdue at risk</th><th class="num">Parts blocking</th></tr></thead><tbody>
   ${days.slice().reverse().map((d,i,arr)=>{ const prev=arr[i+1]; const c=(k)=>{ const v=trVal(d,k), p=prev?trVal(prev,k):null; if(v==null) return '—'; const x=p==null?0:v-p; return v.toLocaleString()+(x?` <span class="tr-d ${x<0?'tr-good':'tr-bad'}">${x<0?'▼':'▲'}${Math.abs(x)}</span>`:''); };
@@ -3226,8 +3271,145 @@ function wuExport(){
   // (filters used: shown in the dashboard; the export lists exactly the trailers on screen)
 }
 
+// ═══════════════════════════════════════════════════════
+//  2.34 BUILD BLOCKERS: the short parts holding up the most trailers, and the trailers one or two parts from buildable
+// ═══════════════════════════════════════════════════════
+let bbState={win:'4', n:'all', sort:'held'};
+function bbData(){
+  const today=TODAY_STR, until=bbState.win==='all'?'9999':mmIso(new Date(today+'T00:00:00Z').getTime()+parseInt(bbState.win)*MM_WEEK);
+  const trs=(scheduleData||[]).filter(t=>t.at_risk_count>0 && t.due_date && t.due_date<=until);
+  const P={}; (allData||[]).forEach(d=>{ P[d.ItemCode]=d; });
+  const byPart={};
+  trs.forEach(t=>{ const ps=t.at_risk_parts||[]; ps.forEach(p=>{ const o=byPart[p.ItemCode]||(byPart[p.ItemCode]={code:p.ItemCode, trs:[], alone:[], first:'9999'}); o.trs.push(t.trailer); if(ps.length===1) o.alone.push(t.trailer); if(t.due_date<o.first) o.first=t.due_date; }); });
+  const parts=Object.values(byPart).map(o=>({...o, d:P[o.code]})).filter(o=>o.d);
+  const byHeld=(a,b)=>b.trs.length-a.trs.length||b.alone.length-a.alone.length||a.first.localeCompare(b.first);
+  const byAlone=(a,b)=>b.alone.length-a.alone.length||b.trs.length-a.trs.length||a.first.localeCompare(b.first);
+  parts.sort(bbState.sort==='alone'?byAlone:byHeld);
+  const almost=trs.filter(t=>(t.at_risk_parts||[]).length<=2).sort((a,b)=>a.due_date.localeCompare(b.due_date)||a.trailer.localeCompare(b.trailer));
+  return {trs, parts, almost, P};
+}
+function bbAction(d){
+  if(d.urgency==='EXPEDITE'){ const p=(d.po_deliveries||[])[0]; return `<span class="cchip c-purple">Pull in</span> ${p?`PO <a href="#" onclick="event.preventDefault();event.stopPropagation();v2PO('${lrEsc(p.po)}')">${lrEsc(p.po)}</a> arrives ${mmShort(d.earliest_delivery||p.week)}`:''}`; }
+  if(!d.open_po_qty) return `<span class="cchip c-red">Order</span> No open PO`;
+  return `<span class="cchip c-orange">Order more</span> Open PO is short`;
+}
+function bbUrg(u){ u=u||'LOW'; return `<span class="cchip ${u==='CRITICAL'?'c-red':u==='EXPEDITE'?'c-purple':u==='HIGH'?'c-orange':u==='MEDIUM'?'c-yellow':'c-green'}">${u[0]+u.slice(1).toLowerCase()}</span>`; }
+function bbKpi(icon, bg, col, n, label, sub){ return `<div class="bb-kpi"><div class="bb-ic" style="background:${bg};color:${col}">${icon}</div><div><div class="bb-kn" style="color:${col}">${n}</div><div class="bb-kl">${label}</div><div class="bb-ks">${sub}</div></div></div>`; }
+function bbRender(){
+  const r=document.getElementById('bb-root'); if(!r) return;
+  if(!(scheduleData||[]).length){ r.innerHTML='<p class="mm-desc" style="padding:24px">Load the production schedule to see which parts hold up trailers.</p>'; return; }
+  const {trs, parts, almost}=bbData();
+  const one=almost.filter(t=>t.at_risk_parts.length===1).length, two=almost.length-one, solo=parts.filter(p=>p.alone.length).length;
+  const al=bbState.n==='all'?almost:almost.filter(t=>t.at_risk_parts.length===+bbState.n);
+  const sortTh=(k,l,tip)=>`<th class="num" style="cursor:pointer" title="${tip}" onclick="bbState.sort='${k}';bbRender()">${l}${bbState.sort===k?' ▼':''}</th>`;
+  r.innerHTML=`<div class="sched-toolbar"><p class="mm-desc">The short parts holding up the most trailers due in the window. <b>Clears alone</b> = trailers where this is the only short part, so getting it in makes them buildable. Click a part, trailer or PO for details.</p>
+    <div class="tb-row"><select class="ctrl-sel" onchange="bbState.win=this.value;bbRender()">${[['2','Overdue + next 2 weeks'],['4','Overdue + next 4 weeks'],['8','Overdue + next 8 weeks'],['all','All open trailers']].map(([v,l])=>`<option value="${v}"${bbState.win===v?' selected':''}>${l}</option>`).join('')}</select>
+    <span class="result-ct">${trs.length} trailers at risk in this window</span><div class="tb-right"><button class="export-btn" onclick="bbExport()">⬇ Export Excel</button></div></div></div>
+  <div class="bb-kpis">${bbKpi('🚛','#FFF7ED','#EA580C',trs.length,'Trailers at risk','Due in the window, at least one short part')}
+    ${bbKpi('✓','#F0FDF4','#16A34A',one,'Blocked by just 1 part','One buy from buildable')}
+    ${bbKpi('2','#FEFCE8','#CA8A04',two,'Blocked by 2 parts','Two buys from buildable')}
+    ${bbKpi('★','#EFF6FF','#2563EB',solo,'Parts that clear a trailer alone','The highest-value buys')}</div>
+  <div class="bb-stack">
+    <div class="bb-card"><div class="bb-ct">Parts holding up the most trailers <span class="bb-hint">${parts.length} parts · click a column with ▼ to change the order</span></div>
+      <div class="tbl-wrap"><table class="chg-week bb-tbl"><thead><tr><th>#</th><th>Part</th><th>Supplier · Buyer</th><th>Urgency</th>${sortTh('held','Trailers held','Trailers in the window this part holds up')}${sortTh('alone','Clears alone','Trailers where this is the only short part')}<th>First due</th><th>Do this</th></tr></thead><tbody>
+      ${parts.slice(0,100).map((p,i)=>`<tr style="cursor:pointer" onclick="v2Part('${lrEsc(p.code)}')"><td><b>${i+1}</b></td><td><b style="color:#2563EB">${lrEsc(p.code)}</b><div class="bb-sub">${lrEsc(p.d.ItemCodeDesc||'')}</div></td>
+        <td><div class="bb-v">${lrEsc(p.d.VendorName||'—')}</div><div class="bb-sub">Buyer ${lrEsc(p.d.BuyerCode||'—')}</div></td><td>${bbUrg(p.d.urgency)}</td>
+        <td class="num"><b>${p.trs.length}</b></td><td class="num">${p.alone.length?`<b style="color:#16A34A">${p.alone.length}</b>`:'—'}</td><td class="nw">${mmShort(p.first)}</td><td class="bb-do">${bbAction(p.d)}</td></tr>`).join('')||'<tr><td colspan="8" style="padding:20px;text-align:center">No trailers at risk in this window.</td></tr>'}
+      </tbody></table></div>${parts.length>100?`<p class="tc-small">Showing the top 100 of ${parts.length}; Export Excel has them all.</p>`:''}</div>
+    <div class="bb-card"><div class="bb-ct">Almost clear trailers <span class="bb-seg">${[['all','All'],['1','1 part'],['2','2 parts']].map(([v,l])=>`<button class="${bbState.n===v?'on':''}" onclick="bbState.n='${v}';bbRender()">${l}</button>`).join('')}</span></div>
+      <div class="tbl-wrap"><table class="chg-week bb-tbl"><thead><tr><th>Trailer</th><th>Line</th><th>Due</th><th>Model</th><th>Customer</th><th class="num">WIP</th><th>Blocking part(s)</th><th>Do this</th></tr></thead><tbody>
+      ${al.map(t=>`<tr style="cursor:pointer" onclick="bbTrailer('${lrEsc(t.trailer)}')"><td><b>${lrEsc(t.trailer)}</b></td><td class="nw">${lrEsc(t.line||'')}</td><td class="nw">${mmShort(t.due_date)}${t.due_date<TODAY_STR?' <span class="cchip c-red">Overdue</span>':''}</td>
+        <td><div class="bb-v">${lrEsc(t.model||'')}</div></td><td><div class="bb-v">${lrEsc(t.customer||'')}</div></td><td class="num">${lrEsc(t.wip||'')}</td>
+        <td>${t.at_risk_parts.map(p=>`<div class="bb-bp">${bbUrg(p.urgency)} <a href="#" onclick="event.preventDefault();event.stopPropagation();v2Part('${lrEsc(p.ItemCode)}')"><b>${lrEsc(p.ItemCode)}</b></a> <span class="bb-sub">${lrEsc((p.ItemCodeDesc||'').slice(0,30))}</span></div>`).join('')}</td>
+        <td>${t.at_risk_parts.map(p=>{ const d=(allData||[]).find(x=>x.ItemCode===p.ItemCode); return `<div class="bb-bp">${d?bbAction(d):''}</div>`; }).join('')}</td></tr>`).join('')||'<tr><td colspan="8" style="padding:20px;text-align:center">No trailers are blocked by only 1 or 2 parts in this window.</td></tr>'}
+      </tbody></table></div></div>
+  </div>`;
+}
+function bbTrailer(tr){
+  const t=(scheduleData||[]).find(x=>x.trailer===tr); if(!t) return;
+  const P={}; (allData||[]).forEach(d=>{ P[d.ItemCode]=d; });
+  const rows=(t.at_risk_parts||[]).map(p=>P[p.ItemCode]).filter(Boolean);
+  v2Panel(tr+' | Build Blockers', `<p class="pn-desc">${lrEsc(t.customer||'')} · ${lrEsc(t.model||'')} · ${lrEsc(t.line||'')} · Due ${mmShort(t.due_date)} · WIP ${lrEsc(t.wip||'—')}</p>
+    <h3>Short parts holding it up (${rows.length})</h3><table class="chg-week"><thead><tr><th>Part</th><th>Urgency</th><th>Supplier</th><th>Buyer</th><th class="num">Short for this trailer</th><th>Do this</th></tr></thead><tbody>
+    ${rows.map(d=>`<tr><td><a href="#" onclick="event.preventDefault();v2Part('${lrEsc(d.ItemCode)}')"><b>${lrEsc(d.ItemCode)}</b></a><div class="bb-sub">${lrEsc(d.ItemCodeDesc||'')}</div></td><td>${bbUrg(d.urgency)}</td><td>${lrEsc(d.VendorName||'')}</td><td>${lrEsc(d.BuyerCode||'—')}</td>
+      <td class="num">${d.trailer_short&&d.trailer_short[tr]?Math.ceil(d.trailer_short[tr]-1e-6):''}</td><td class="nw">${bbAction(d)}</td></tr>`).join('')}</tbody></table>`);
+}
+function bbExport(){
+  const {parts, almost, trs}=bbData();
+  const act=d=>d.urgency==='EXPEDITE'?'Pull in PO '+(((d.po_deliveries||[])[0]||{}).po||''):!d.open_po_qty?'Order (no open PO)':'Order more (open PO is short)';
+  downloadXLSX([
+    {name:'Parts holding trailers', rows:[['Rank','Part #','Description','Supplier','Buyer','Urgency','Trailers held','Clears alone','First due','Do this','Trailers held (list)','Clears alone (list)'],
+      ...parts.map((p,i)=>[i+1,p.code,p.d.ItemCodeDesc,p.d.VendorName,p.d.BuyerCode,p.d.urgency,p.trs.length,p.alone.length,p.first,act(p.d),p.trs.join(', '),p.alone.join(', ')])]},
+    {name:'Almost clear trailers', rows:[['Trailer','Line','Due date','Model','Customer','WIP','Blocking parts','Part #s','Do this'],
+      ...almost.map(t=>{ const ds=t.at_risk_parts.map(p=>(allData||[]).find(x=>x.ItemCode===p.ItemCode)).filter(Boolean);
+        return [t.trailer,t.line,t.due_date,t.model,t.customer,t.wip,t.at_risk_parts.length,t.at_risk_parts.map(p=>p.ItemCode).join(', '),ds.map(d=>d.ItemCode+': '+act(d)).join(' | ')]; })]}
+  ], 'Build_Blockers.xlsx');
+}
+
+// ═══════════════════════════════════════════════════════
+//  2.34 SUPPLIER SHEETS: everything to do with one supplier on one page (order, pull in, push out / cancel)
+// ═══════════════════════════════════════════════════════
+let ssState={v:'', q:''};
+function ssData(){
+  const m={};
+  const get=v=>m[v]||(m[v]={v, order:[], pull:[], push:[], buyers:new Set()});
+  (allData||[]).forEach(d=>{ if(!d.VendorName) return; const o=get(d.VendorName); if(d.BuyerCode) o.buyers.add(d.BuyerCode);
+    if(d.urgency==='EXPEDITE') o.pull.push(d); else if(urgMatch(d,'nopo')) o.order.push(d); });
+  ((window.__pu&&window.__pu.rows)||[]).forEach(r=>{ if(!r.vendor) return; const o=get(r.vendor); o.push.push(r); if(r.buyer) o.buyers.add(r.buyer); });
+  return Object.values(m).map(o=>({...o, n:o.order.length+o.pull.length+o.push.length, crit:o.order.filter(d=>d.urgency==='CRITICAL').length+o.pull.length}))
+    .filter(o=>o.n).sort((a,b)=>b.crit-a.crit||b.n-a.n||a.v.localeCompare(b.v));
+}
+function ssPick(v){ ssState.v=v; ssRender(); const m=document.querySelector('.ss-main'); if(m) m.scrollTop=0; }
+function ssRender(){
+  const r=document.getElementById('ss-root'); if(!r) return;
+  const list=ssData();
+  if(!list.length){ r.innerHTML='<p class="mm-desc" style="padding:24px">No supplier has anything to order, pull in or push out.</p>'; return; }
+  if(activeSupplier && list.some(x=>x.v===activeSupplier)) ssState.v=activeSupplier;
+  if(!ssState.v || !list.some(x=>x.v===ssState.v)) ssState.v=list[0].v;
+  const s=list.find(x=>x.v===ssState.v);
+  const q=ssState.q.trim().toLowerCase(), shown=list.filter(o=>!q||o.v.toLowerCase().includes(q));
+  const byNeed=(a,b)=>(a.need_by||'').localeCompare(b.need_by||'')||(URG_ORDER[a.urgency]??9)-(URG_ORDER[b.urgency]??9);
+  const ord=s.order.slice().sort(byNeed), pull=s.pull.slice().sort(byNeed), push=s.push.slice().sort((a,b)=>a.arrive.localeCompare(b.arrive));
+  const ACT={cancel:'Cancel',reduce:'Reduce qty',push:'Push out'};
+  const partA=(c)=>`<a href="#" onclick="event.preventDefault();v2Part('${lrEsc(c)}')"><b>${lrEsc(c)}</b></a>`;
+  const poA=(p)=>String(p||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<a href="#" onclick="event.preventDefault();v2PO('${lrEsc(x)}')">${lrEsc(x)}</a>`).join(', ');
+  r.innerHTML=`<div class="ss-wrap"><div class="ss-list"><input class="search-box" placeholder="Find a supplier…" style="width:100%;margin-bottom:8px" value="${lrEsc(ssState.q)}" oninput="ssState.q=this.value;clearTimeout(window.__ssT);window.__ssT=setTimeout(()=>{ssRender();const i=document.querySelector('.ss-list .search-box');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)">
+      <div class="ss-scroll">${shown.map(o=>`<div class="ss-item${o.v===s.v?' on':''}" onclick="ssPick('${lrEsc(o.v).replace(/'/g,"\\'")}')"><div class="ss-name">${lrEsc(o.v)}</div><div class="ss-cnt">${o.order.length?`<span class="cchip c-red">${o.order.length} order</span>`:''}${o.pull.length?`<span class="cchip c-purple">${o.pull.length} pull in</span>`:''}${o.push.length?`<span class="cchip c-blue">${o.push.length} push/cancel</span>`:''}</div></div>`).join('')||'<p class="tc-small">No supplier matches.</p>'}</div>
+      <p class="tc-small">${list.length} suppliers with something to do · most urgent first</p></div>
+    <div class="ss-main"><div class="ss-head"><div><div class="ss-title">${lrEsc(s.v)}</div><div class="bb-sub" style="font-size:13px">Buyer ${[...s.buyers].sort().join(', ')||'—'} · one call covers everything below</div></div>
+      <div class="ss-btns"><button class="export-btn" onclick="ssExport()">⬇ Export for supplier</button></div></div>
+      <div class="bb-kpis" style="padding:10px 0">${bbKpi('+','#FEF2F2','#DC2626',ord.length,'Parts to order','No PO, or the open PO is too small')}${bbKpi('▲','#F5F3FF','#7C3AED',pull.length,'POs to pull in','Arrive after the part goes short')}${bbKpi('⏩','#EFF6FF','#2563EB',push.length,'PO lines to push out / cancel','Arrive before they’re needed')}</div>
+      <div class="ss-sec" style="background:#FEF2F2;border-color:#FCA5A5"><b style="color:#DC2626">1 · Order</b> <span>${ord.length} part${ord.length===1?'':'s'}, soonest need first</span></div>
+      <div class="tbl-wrap"><table class="chg-week ss-tbl"><thead><tr><th>Part</th><th>Description</th><th>Urgency</th><th class="num">Order qty</th><th>Need by</th><th>Order by</th><th class="num">Trailers</th><th>Note</th></tr></thead><tbody>
+      ${ord.map(d=>`<tr><td>${partA(d.ItemCode)}</td><td><div class="bb-v" style="max-width:260px">${lrEsc(d.ItemCodeDesc||'')}</div></td><td>${bbUrg(d.urgency)}</td><td class="num"><b>${Math.ceil(-(d.min_available||0)).toLocaleString()}</b></td><td class="nw">${mmShort(d.need_by)}</td><td class="nw">${mmShort(d.order_deadline)}</td><td class="num">${(d.at_risk_trailers||[]).length}</td><td>${d.open_po_qty?'Add to open PO '+poA(d.PurchaseOrders):'New PO'}</td></tr>`).join('')||'<tr><td colspan="8">Nothing to order.</td></tr>'}</tbody></table></div>
+      <div class="ss-sec" style="background:#F5F3FF;border-color:#C4B5FD"><b style="color:#7C3AED">2 · Pull in</b> <span>${pull.length} part${pull.length===1?'':'s'} whose PO arrives after it goes short</span></div>
+      <div class="tbl-wrap"><table class="chg-week ss-tbl"><thead><tr><th>Part</th><th>Description</th><th>PO</th><th class="num">PO qty</th><th>Arrives</th><th>Needed by</th><th class="num">Days late</th><th class="num">Trailers</th></tr></thead><tbody>
+      ${pull.map(d=>{ const p=(d.po_deliveries||[])[0]||{}; return `<tr><td>${partA(d.ItemCode)}</td><td><div class="bb-v" style="max-width:260px">${lrEsc(d.ItemCodeDesc||'')}</div></td><td>${poA(p.po)}</td><td class="num">${(d.open_po_qty||0).toLocaleString()}</td><td class="nw">${mmShort(d.earliest_delivery||p.week)}</td><td class="nw">${mmShort(d.need_by)}</td><td class="num"><b style="color:#DC2626">${d.po_days_late_vs_need||''}</b></td><td class="num">${(d.at_risk_trailers||[]).length}</td></tr>`; }).join('')||'<tr><td colspan="8">Nothing to pull in.</td></tr>'}</tbody></table></div>
+      <div class="ss-sec" style="background:#EFF6FF;border-color:#BFDBFE"><b style="color:#2563EB">3 · Push out / cancel</b> <span>${push.length} PO line${push.length===1?'':'s'}, soonest arrival first</span></div>
+      <div class="tbl-wrap"><table class="chg-week ss-tbl"><thead><tr><th>Part</th><th>Description</th><th>PO</th><th>Arrives</th><th class="num">PO qty</th><th class="num">Needed</th><th>Action</th><th>Suggested</th></tr></thead><tbody>
+      ${push.map(x=>`<tr><td>${partA(x.code)}</td><td><div class="bb-v" style="max-width:260px">${lrEsc(x.desc||'')}</div></td><td>${x.past?'Past-due PO':poA(x.po)}</td><td class="nw">${x.past?'Past due':mmShort(x.arrive)}</td><td class="num">${puNum(x.qty)}</td><td class="num">${puNum(x.used)}</td><td>${x.acts.map(a=>`<span class="cchip ${a==='cancel'?'c-red':a==='reduce'?'c-orange':'c-blue'}">${ACT[a]}</span>`).join(' ')}</td><td class="nw">${puSuggest(x)}</td></tr>`).join('')||'<tr><td colspan="8">Nothing to push out or cancel.</td></tr>'}</tbody></table></div>
+    </div></div>`;
+}
+function ssExport(){
+  const s=ssData().find(x=>x.v===ssState.v); if(!s) return;
+  const ACT={cancel:'Cancel',reduce:'Reduce qty',push:'Push out'};
+  const sheets=[
+    {name:'Order', rows:[['Part #','Description','Urgency','Order qty','Need by','Order by','Trailers','Open PO'], ...s.order.map(d=>[d.ItemCode,d.ItemCodeDesc,d.urgency,Math.ceil(-(d.min_available||0)),d.need_by,d.order_deadline,(d.at_risk_trailers||[]).length,d.open_po_qty?d.PurchaseOrders:'None'])]},
+    {name:'Pull in', rows:[['Part #','Description','PO','PO qty','Arrives','Needed by','Days late','Trailers'], ...s.pull.map(d=>{ const p=(d.po_deliveries||[])[0]||{}; return [d.ItemCode,d.ItemCodeDesc,p.po||'',d.open_po_qty,d.earliest_delivery||p.week||'',d.need_by,d.po_days_late_vs_need||'',(d.at_risk_trailers||[]).length]; })]},
+    {name:'Push out - cancel', rows:[['Part #','Description','PO','Arrives','PO qty','Needed','Action','Suggested qty','Suggested arrival'], ...s.push.map(x=>[x.code,x.desc,x.past?'Past-due PO':x.po,x.past?'Past due':x.arrive,x.qty,x.used,x.acts.map(a=>ACT[a]).join(' + '),x.newQty==null?'':x.newQty,x.newDate||''])]},
+  ];
+  downloadXLSX(sheets, 'Supplier_'+s.v.replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40)+'.xlsx');
+}
+
+// 2.33: each person picks the tab the dashboard opens on (saved in this browser); after that it stays where you are
+const START_TAB_KEY='mrp_start_tab_v1';
+const START_TABS=[['overview','Overview'],['actions','Purchasing Queue'],['late-po','Expedite'],['pushout','Push Out / Cancel'],['suppliers','Supplier Sheets'],['schedule','Trailers at Risk'],['blockers','Build Blockers'],['mismatch','Sage vs Schedule'],['whereused','Where Used'],['changes','What Changed'],['trends','Trends'],['parts','All Parts']];
+function getStartTab(){ try{ const v=localStorage.getItem(START_TAB_KEY); return START_TABS.some(x=>x[0]===v)?v:'overview'; }catch(e){ return 'overview'; } }
+function setStartTab(v){ try{ localStorage.setItem(START_TAB_KEY,v); }catch(e){} }
+function fillStartTab(){ const el=document.getElementById('start-tab-sel'); if(!el||el.options.length) return; const cur=getStartTab(); el.innerHTML=START_TABS.map(([k,l])=>`<option value="${k}"${k===cur?' selected':''}>${l}</option>`).join(''); }
 function switchTab(t){
-  ['overview','actions','parts','late-po','schedule','changes','mismatch','pushout','trends','whereused'].forEach(n=>{
+  if(window.__dashReady) window.__curTab=t;   // only tabs chosen once the dashboard is up (file loading switches tabs on its own)
+  ['overview','actions','parts','late-po','schedule','changes','mismatch','pushout','trends','whereused','blockers','suppliers'].forEach(n=>{
     const v=document.getElementById('view-'+n); if(v) v.style.display=n===t?'block':'none';
     document.getElementById('tab-'+n)?.classList.toggle('active',n===t);
   });
@@ -3244,6 +3426,8 @@ function switchTab(t){
   if(t==='pushout') puRender();
   if(t==='trends'){ trState.loaded=false; trRender(); }
   if(t==='whereused') wuRender();
+  if(t==='blockers') bbRender();
+  if(t==='suppliers') ssRender();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -3326,7 +3510,7 @@ function buildChart(){
     const y=pad.t+ch*(1-f);
     ctx.strokeStyle='#E2E4E8'; ctx.lineWidth=.5;
     ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke();
-    if(f>0){ ctx.fillStyle='#5F6673'; ctx.font='9px "Segoe UI",system-ui,sans-serif'; ctx.textAlign='right'; ctx.fillText(Math.round(maxCount*f),pad.l-4,y+3); }
+    if(f>0){ ctx.fillStyle='#1A1A2E'; ctx.font='9px "Segoe UI",system-ui,sans-serif'; ctx.textAlign='right'; ctx.fillText(Math.round(maxCount*f),pad.l-4,y+3); }
   });
   const hit=[];
   data.forEach((d,i)=>{
@@ -3340,7 +3524,7 @@ function buildChart(){
     hit.push({x0:pad.l+i*spacing, x1:pad.l+(i+1)*spacing, d});
     const step=Math.max(1,Math.ceil(n/(cw/46)));   // a label about every 46px
     if(i%step===0){
-      ctx.fillStyle='#5F6673'; ctx.font='9px "Segoe UI",system-ui,sans-serif'; ctx.textAlign='center';
+      ctx.fillStyle='#1A1A2E'; ctx.font='9px "Segoe UI",system-ui,sans-serif'; ctx.textAlign='center';
       ctx.fillText(i===0&&d.week<=TODAY_STR?'This wk':d.week.slice(5),x+barW/2,H-pad.b+13);
     }
   });
@@ -4113,19 +4297,19 @@ function exportLatePOCSV(){
 function printTrailersAtRisk(){
   const data = scheduleFiltered;
   if(!data.length){ uiNotice('No trailers to print.'); return; }
-  const urgColor={CRITICAL:'#dc2626',HIGH:'#EA580C',EXPEDITE:'#7c3aed',MEDIUM:'#CA8A04',LOW:'#16A34A',NONE:'#5F6673'};
+  const urgColor={CRITICAL:'#dc2626',HIGH:'#EA580C',EXPEDITE:'#7c3aed',MEDIUM:'#CA8A04',LOW:'#16A34A',NONE:'#1A1A2E'};
   const urgBg={CRITICAL:'#fef2f2',HIGH:'#fffbeb',EXPEDITE:'#f5f3ff',MEDIUM:'#fefce8',LOW:'#f0fdf4',NONE:'#f9fafb'};
   const rows = data.map(t=>{
-    const wColor=urgColor[t.worst_urgency]||'#5F6673';
+    const wColor=urgColor[t.worst_urgency]||'#1A1A2E';
     const wBg=urgBg[t.worst_urgency]||'#f9fafb';
     const parts=(t.at_risk_parts||[]).sort((a,b)=>(URG_ORDER[a.urgency]??9)-(URG_ORDER[b.urgency]??9));
     const partRows=parts.map(p=>`
       <tr>
         <td style="padding:3px 8px;font-size:10px;font-weight:600;color:#2563EB">${p.ItemCode}</td>
-        <td style="padding:3px 8px;font-size:10px;color:#5F6673;max-width:200px;overflow:hidden;text-overflow:ellipsis">${p.ItemCodeDesc||''}</td>
+        <td style="padding:3px 8px;font-size:10px;color:#1A1A2E;max-width:200px;overflow:hidden;text-overflow:ellipsis">${p.ItemCodeDesc||''}</td>
         <td style="padding:3px 8px;font-size:10px;font-weight:700;color:${urgColor[p.urgency]||'#666'}">${p.urgency}</td>
-        <td style="padding:3px 8px;font-size:10px;color:#5F6673">${p.VendorName||'—'}</td>
-        <td style="padding:3px 8px;font-size:10px;color:#5F6673">${p.first_negative_week||'—'}</td>
+        <td style="padding:3px 8px;font-size:10px;color:#1A1A2E">${p.VendorName||'—'}</td>
+        <td style="padding:3px 8px;font-size:10px;color:#1A1A2E">${p.first_negative_week||'—'}</td>
         <td style="padding:3px 8px;font-size:10px;font-weight:700;color:#dc2626">${p.min_available??'—'}</td>
         <td style="padding:3px 8px;font-size:10px;color:${p.PurchaseOrders?'#16A34A':'#dc2626'};font-weight:600">${p.PurchaseOrders?p.PurchaseOrders.trim():'No PO'}</td>
       </tr>`).join('');
@@ -4133,23 +4317,23 @@ function printTrailersAtRisk(){
     <div style="margin-bottom:16px;border:1px solid #E2E4E8;border-radius:6px;overflow:hidden;page-break-inside:avoid">
       <div style="display:flex;align-items:center;gap:12px;padding:8px 12px;background:${wBg};border-bottom:1px solid #E2E4E8">
         <span style="font-size:14px;font-weight:700;color:#1E2A3A;min-width:80px">${t.trailer}</span>
-        <span style="font-size:11px;color:#5F6673">${t.due_date||'—'}</span>
-        <span style="font-size:10px;color:#5F6673">${(t.week||'').replace('WEEK ','Wk ')}</span>
-        <span style="font-size:11px;color:#5F6673;flex:1">${t.customer||''}</span>
-        <span style="font-size:11px;color:#5F6673">${t.model||''}</span>
+        <span style="font-size:11px;color:#1A1A2E">${t.due_date||'—'}</span>
+        <span style="font-size:10px;color:#1A1A2E">${(t.week||'').replace('WEEK ','Wk ')}</span>
+        <span style="font-size:11px;color:#1A1A2E;flex:1">${t.customer||''}</span>
+        <span style="font-size:11px;color:#1A1A2E">${t.model||''}</span>
         <span style="font-size:11px;font-weight:700;color:${wColor}">${t.worst_urgency}</span>
-        <span style="font-size:10px;color:#5F6673">${t.at_risk_count} parts at risk</span>
+        <span style="font-size:10px;color:#1A1A2E">${t.at_risk_count} parts at risk</span>
       </div>
       <table style="width:100%;border-collapse:collapse">
         <thead>
           <tr style="background:#F0F1F3">
-            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#5F6673;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Part #</th>
-            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#5F6673;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Description</th>
-            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#5F6673;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Urgency</th>
-            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#5F6673;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Vendor</th>
-            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#5F6673;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Goes Neg.</th>
-            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#5F6673;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Min Avail</th>
-            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#5F6673;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Open PO</th>
+            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#1A1A2E;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Part #</th>
+            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#1A1A2E;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Description</th>
+            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#1A1A2E;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Urgency</th>
+            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#1A1A2E;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Vendor</th>
+            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#1A1A2E;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Goes Neg.</th>
+            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#1A1A2E;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Min Avail</th>
+            <th style="padding:4px 8px;font-size:9px;font-weight:600;text-align:left;color:#1A1A2E;border-bottom:1px solid #E2E4E8;text-transform:uppercase">Open PO</th>
           </tr>
         </thead>
         <tbody>${partRows}</tbody>
@@ -4166,7 +4350,7 @@ function printTrailersAtRisk(){
       @media print { @page { margin: 0.5in; } }
       body { font-family: -apple-system, 'Segoe UI', sans-serif; color: #1A1A2E; margin: 20px; font-size: 12px; }
       h1 { font-size: 18px; color: #1E2A3A; margin: 0 0 4px; }
-      .meta { font-size: 11px; color: #5F6673; margin-bottom: 20px; }
+      .meta { font-size: 11px; color: #1A1A2E; margin-bottom: 20px; }
       .print-btn { padding: 6px 14px; background: #2563EB; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; margin-bottom: 16px; }
       @media print { .print-btn { display: none; } }
     </style>
@@ -4347,7 +4531,9 @@ function v2Help(){ v2Panel('Help', ''
   +'<h3>Start here</h3><p>Choose your MRP report, optionally add a production schedule, then select Analyze to open the dashboard.</p>'
   +'<h3>Signing in (team files and shared statuses)</h3><p>On the team website, sign in with the username and password the admin gave you. The first time, you choose your own password. After that the dashboard remembers you on this computer and opens the team’s latest MRP and schedule by itself. You don’t need to connect a folder or upload anything.</p><p><b>Statuses are shared.</b> When you set Contacted supplier, PO / date set or Confirmed, everyone sees it, with your name and the date under the status. Changes are saved within about a minute and a half, and when you leave the page. Other people’s changes show up within about 10 minutes, or when you come back to the tab.</p><p><b>Publishing team files</b> (people allowed to publish): connect the team folder in <b>Data &amp; Settings</b>. Whenever you open the dashboard and the folder has a newer MRP or schedule, it is published to everyone automatically. You can also choose a file and select <b>Publish to team</b>, or use <b>Publish the MRP I have open</b> in <b>Data &amp; Settings</b>. The line under the page title shows <b>👥 Team files · MRP published …</b> with who published it.</p><p><b>Admins</b>: select <b>👤 your name → Team members</b> to add a person (you get a temporary password to send them), reset a password, allow publishing, or turn someone off.</p><p><b>Privacy.</b> Files and statuses are encrypted in your browser before they are uploaded, so the website’s storage only holds scrambled data. Your password never leaves your computer.</p>'
   +'<h3>FAQ: signing in</h3><p><b>I forgot my password.</b> Ask the admin to select <b>Reset password</b>. You get a new temporary password.<br><b>It says the team server could not be reached.</b> The dashboard falls back to the team folder or your saved copy. Try again later.<br><b>It says team storage is paused.</b> The free storage plan’s monthly limit was reached. The dashboard keeps working with the team folder or your own files until it resets.<br><b>A newer MRP was published while I had the dashboard open.</b> A notice offers <b>Open it now</b>. You can also select <b>👤 your name → Check for newer team files</b>.<br><b>I opened the dashboard file from my computer.</b> Sign-in only works on the team website. A file opened from a folder works the old way (your own files and the team folder).</p>'
-  +'<h3>Choose a workspace</h3><p><b>Overview:</b> urgency totals, production line health and the parts blocking the most trailers (choose the time window at the top), then <b>Vendor Priority</b> (vendors with the most Critical + Expedite parts first, so the top rows are the calls to make) and the <b>order deadline timeline</b> (flagged parts by the week they go short, stacked by urgency; hover a bar for the counts). Click a line to open its trailers, or a part for its details. On every other tab the urgency totals shrink to one slim row; click any of them to filter All Parts.<br><b>Purchasing Queue:</b> urgent unordered parts and expedite items.<br><b>All Parts:</b> search and filter flagged parts.<br><b>Trailers at Risk:</b> investigate affected trailers.<br><b>Expedite:</b> review late purchase orders.<br><b>Push Out / Cancel:</b> open POs that bring stock in before it’s needed, or that aren’t needed at all.<br><b>📈 Trends:</b> whether parts short now and trailers at risk are going down over time.<br><b>🔎 Where Used:</b> which upcoming trailers have a given part on their bill of materials in Sage.</p>'
+  +'<h3>Choose a workspace</h3><p><b>Overview:</b> urgency totals, production line health and the parts blocking the most trailers (choose the time window at the top), then <b>Vendor Priority</b> (vendors with the most Critical + Expedite parts first, so the top rows are the calls to make) and the <b>order deadline timeline</b> (flagged parts by the week they go short, stacked by urgency; hover a bar for the counts). Click a line to open its trailers, or a part for its details. On every other tab the urgency totals shrink to one slim row; click any of them to filter All Parts.<br><b>Purchasing Queue:</b> urgent unordered parts and expedite items.<br><b>All Parts:</b> search and filter flagged parts.<br><b>Trailers at Risk:</b> investigate affected trailers.<br><b>Expedite:</b> review late purchase orders.<br><b>Push Out / Cancel:</b> open POs that bring stock in before it’s needed, or that aren’t needed at all.<br><b>📈 Trends:</b> whether parts short now and trailers at risk are going down over time.<br><b>🔎 Where Used:</b> which upcoming trailers have a given part on their bill of materials in Sage.<br><b>Build Blockers:</b> the short parts holding up the most trailers.<br><b>Supplier Sheets:</b> everything to do with one supplier on one page.</p>'
+  +'<h3>Build Blockers</h3><p>Looks at trailers at risk due in the window you choose (overdue plus the next 2, 4 or 8 weeks, or all open trailers). Four tiles count the trailers at risk, the ones blocked by just 1 part or 2 parts, and the parts that would clear a trailer on their own. <b>Parts holding up the most trailers</b> ranks short parts by <b>Trailers held</b>; click the <b>Clears alone</b> column to rank by the trailers each part would make buildable by itself instead. <b>Do this</b> says whether to order (no open PO), order more (the open PO is short) or pull in a late PO. <b>Almost clear trailers</b> lists trailers blocked by only 1 or 2 parts, soonest due first. Click a part, trailer or PO for details; Export Excel gives both lists in full.</p>'
+  +'<h3>Supplier Sheets</h3><p>Pick a supplier on the left (most urgent first, or search by name; the Supplier menu at the top also selects it). The page shows everything to raise with them in one call: <b>1 · Order</b> (parts with no PO or a PO that is too small, with the quantity and need-by date), <b>2 · Pull in</b> (POs that arrive after the part goes short) and <b>3 · Push out / cancel</b> (from the Push Out / Cancel tab). <b>Export for supplier</b> gives an Excel file with one sheet per section.</p><p>The menu groups the tabs by job: <b>Buy</b> (Purchasing Queue, Expedite, Push Out / Cancel, Supplier Sheets), <b>Production</b> (Trailers at Risk, Build Blockers, Sage vs Schedule, Where Used) and <b>Track</b> (What Changed, Trends, All Parts). At the bottom of the menu, <b>Open the dashboard on</b> sets the tab you land on when the dashboard opens (saved in this browser). After that it stays on the tab you’re on when files reload or you select Recalculate.</p>'
   +'<h3>🔎 Where Used</h3><p>Type a part number and select <b>Look up</b> (or press Enter). Every open trailer on the loaded schedule (not completed, with a due date) gets one answer:</p><ul class="chg-ul"><li><b>Yes</b>: the trailer’s sales order is listed next to the part in the MRP, so its BOM in Sage has the part. Qty and the week it’s needed come from the MRP.</li><li><b>No</b>: Sage has open demand for the trailer, but not for this part. If work has started (<b>WIP — check</b>), the part may already have been issued to it, which also removes it from the MRP.</li><li><b>Unknown</b>: Sage has no open demand for the trailer at all: its BOM isn’t loaded yet (see Sage vs Schedule → Not in Sage), or every part was already issued.</li></ul><p><b>Filters:</b> <b>Lines</b> and <b>Family</b> are checkbox lists that start with every box ticked (all). Untick the ones you don’t want, or select <b>None</b> and tick just the few you do; <b>All</b> ticks everything again. Family is the first word of the model (Magnitude, Workhorse, XTP…; EQ1–EQ3 count as EQ; axles show as 3rd Axle, 4th Axle, Rear Axle, Intermediate Axle). The number next to each choice is how many trailers it adds with the other filters applied. <b>Future only</b> shows trailers due today or later with no work started (WIP 0%). <b>Clear filters</b> resets everything. The Excel export lists exactly the trailers on screen.</p><p><b>By model</b> counts Yes / No / Unknown per model. A <b>Mixed</b> model has the part on some trailers and not others, which is usually where a BOM mistake is. Click a model to filter. <b>Export Excel</b> gives the filtered list for engineering. You can also open it from any part’s details with <b>Where used →</b>.</p><p><b>Limits:</b> the MRP only lists parts that still have open demand, and only for the weeks it covers. A part that isn’t in the MRP at all (new, no open orders) can’t be checked here: the tab suggests close part numbers in case of a typo. For a full picture of every bill that uses a part, run Sage’s Bill of Materials Where Used.</p>'
   +'<h3>📈 Trends</h3><p>Every weekday morning (about 5–6 AM Central) the team server opens the published MRP and schedule and records the day’s numbers: <b>parts short now</b>, Critical and Expedite parts, all flagged parts, and <b>trailers at risk</b> (open trailers on Line 1, Line 2 and so on due in the next 4 weeks or overdue, the same window as Overview), with how many of those are overdue and how many different parts block them, overall and per line. While nearly every trailer is at risk, the at-risk line stays flat; <b>Parts blocking</b> and <b>Overdue at risk</b> show progress sooner. It uses the team settings saved under Data &amp; Settings → Scheduled emails (shortages dated by, steel lead, excluded lines), so every day is worked out the same way and your own browser settings don’t change the history. Down is better on every number.</p><ul class="chg-ul"><li>The four cards show today’s number and the change against about 1 week and 4 weeks ago (▼ green = better).</li><li>Choose the range and a line at the top; the line choice changes the trailer chart and cards.</li><li>Hover over a chart to see that day’s numbers and MRP file. A <b>hollow dot</b> or <b>same MRP</b> means no new MRP was published that day, so only the date moved.</li><li><b>Export Excel</b> gives every recorded day with all the counts, per line too.</li></ul><p><b>Requirements:</b> the server needs its copy of the team key (an admin turns it on under Data &amp; Settings → Scheduled emails; the emails themselves can stay off). Admins can select <b>● Record today now</b> to add today’s point right away, for example just after publishing a new MRP; it replaces today’s point. History is kept for about 3 years and is encrypted with the team key like everything else.</p>'
   +'<h3>Push Out / Cancel</h3><p>This tab looks at <b>every open PO</b> in the MRP, not only flagged parts. For each part, stock is used first in, first out: on hand first, then past-due POs, then each PO delivery in the order it arrives, against the part’s demand (past-due demand first, then each week). Demand that stock can’t cover waits for the next delivery. Each PO delivery then gets <b>Needed</b> (how much of it is used before the MRP ends) and <b>First needed</b> (the week its first unit is used). Sage’s <b>Excess</b> on the MRP workbook’s Excess Obsolete sheet counts all open demand, including weeks after the MRP ends, so Cancel and Reduce never cut more than Sage’s excess: it is taken from the last delivery back. A <sup>*</sup> on Needed means later demand needs part of the delivery; hover over it for the numbers.</p><ul class="chg-ul"><li><b>Cancel:</b> none of the delivery is needed before the MRP ends.</li><li><b>Reduce qty:</b> only part of it is needed; <b>Suggested</b> gives the quantity to cut it to.</li><li><b>Push out:</b> its first unit isn’t needed until 4 or more weeks after it arrives (change the number of weeks on the tab; saved in this browser). <b>Suggested</b> gives the week to move it to: the week it’s first needed minus the Arrive early weeks.</li></ul><p><b>Before you cancel, check:</b> the MRP only has demand up to its last week, and trailers whose bill of materials isn’t in Sage yet have no demand at all (see Sage vs Schedule → Not in Sage). Lines tagged <b>Near MRP end</b> arrive in the last weeks of the MRP, so later trailers may still need them; tick <b>Hide “Near MRP end”</b> to leave them out. Parts tagged <b>Also short</b> go short at some point in this MRP: moving a delivery to its suggested week still covers the demand shown, but open part details before cutting anything. Stock parts bought in bulk will show as Reduce qty; use judgment. When two POs arrive the same week, the MRP gives one total for both, so they show on one line. Past-due PO quantity has no PO number in the MRP, so it shows as <b>Past-due PO</b>.</p><p><b>Last used</b> and the part panel’s Sage excess and last received come from the MRP workbook’s <b>Excess Obsolete</b> sheet. Click a row for the part’s POs and week-by-week demand, or a PO number for the PO. Statuses on this tab are separate from the part statuses and are shared with the team the same way. Arriving soon matters most: once the supplier ships, it’s too late to push out.</p>'
@@ -4377,7 +4563,7 @@ document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.ta
 // ═══════════════════════════════════════════════════════
 //  LINE REPORTS (Revision 3) — printable per-line PDF overview
 // ═══════════════════════════════════════════════════════
-const LR_URG_COLOR={CRITICAL:'#DC2626',EXPEDITE:'#7C3AED',HIGH:'#EA580C',MEDIUM:'#CA8A04',LOW:'#16A34A',NONE:'#5F6673'};
+const LR_URG_COLOR={CRITICAL:'#DC2626',EXPEDITE:'#7C3AED',HIGH:'#EA580C',MEDIUM:'#CA8A04',LOW:'#16A34A',NONE:'#1A1A2E'};
 const LR_URG_BG={CRITICAL:'#FEF2F2',EXPEDITE:'#F5F3FF',HIGH:'#FFF7ED',MEDIUM:'#FEFCE8',LOW:'#F0FDF4',NONE:'#F0F1F3'};
 function lrEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function lrLineSort(a,b){
@@ -4501,7 +4687,7 @@ function buildLineReportHTML(lines,horizonWeeks,sec){
   const partInfo={}; (allData||[]).forEach(d=>{ partInfo[d.ItemCode]=d; });
   const horizonLabel=horizonWeeks?`Due on or before ${cutoff} (next ${horizonWeeks} weeks, including overdue)`:'All open trailers (not in Completions)';
   const fmtWk=w=>(w||'').replace('WEEK ','Wk ');
-  const chip=(code,u,title)=>`<span class="chip" style="color:${LR_URG_COLOR[u]||'#5F6673'};background:${LR_URG_BG[u]||'#F0F1F3'};border-color:${LR_URG_COLOR[u]||'#E2E4E8'}" title="${lrEsc(title||'')}">${lrEsc(code)}</span>`;
+  const chip=(code,u,title)=>`<span class="chip" style="color:${LR_URG_COLOR[u]||'#1A1A2E'};background:${LR_URG_BG[u]||'#F0F1F3'};border-color:${LR_URG_COLOR[u]||'#E2E4E8'}" title="${lrEsc(title||'')}">${lrEsc(code)}</span>`;
   const urgTag=u=>`<span class="urg" style="color:${LR_URG_COLOR[u]};background:${LR_URG_BG[u]}">${u==='NONE'?'CLEAR':u}</span>`;
   const wipCell=w=>{ const n=parseInt(w)||0; const c=n>=80?'#16A34A':n>=40?'#CA8A04':'#DC2626'; return `<span class="wip"><span class="wipbar"><span style="width:${n}%;background:${c}"></span></span>${lrEsc(w||'0%')}</span>`; };
 
@@ -4661,25 +4847,25 @@ body{margin:0;background:#F5F6F8;color:#1A1A2E;font-family:'Segoe UI',system-ui,
 .band-meta{font-size:10px;color:#C6CED9;text-align:right;white-space:nowrap}
 .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:14px 18px 4px}
 .kpi{border:1px solid #E2E4E8;border-radius:8px;padding:9px 11px;background:#fff}
-.kpi-l{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#5F6673}
+.kpi-l{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#1A1A2E}
 .kpi-n{font-size:22px;font-weight:700;margin-top:3px}
 .kr{background:#FEF2F2;border-color:#FCA5A5}.kr .kpi-n{color:#DC2626}
 .kg{background:#F0FDF4;border-color:#86EFAC}.kg .kpi-n{color:#16A34A}
 .kp{background:#F5F3FF;border-color:#C4B5FD}.kp .kpi-n{color:#7C3AED}
 .ko .kpi-n{color:#EA580C}
 h2{font-size:13px;margin:16px 18px 7px;display:flex;align-items:center;gap:7px;break-after:avoid}
-h2 .cnt{font-size:11px;font-weight:500;color:#5F6673}
+h2 .cnt{font-size:11px;font-weight:500;color:#1A1A2E}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
 .tbl{width:calc(100% - 36px);margin:0 18px;border-collapse:collapse;table-layout:fixed}
 .tbl thead{display:table-header-group}
-.tbl th{background:#F0F1F3;color:#5F6673;font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:6px 7px;border-bottom:1px solid #E2E4E8;vertical-align:bottom}
+.tbl th{background:#F0F1F3;color:#1A1A2E;font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:6px 7px;border-bottom:1px solid #E2E4E8;vertical-align:bottom}
 .tbl td{padding:6px 7px;border-bottom:1px solid #E2E4E8;vertical-align:top;overflow-wrap:anywhere}
 .tbl tr{break-inside:avoid}
 .tbl.compact td{padding:4px 7px}
 .tbl tbody tr:nth-child(even) td{background:#FAFBFC}
 .num{text-align:right}
 .tn,.pn{color:#2563EB}
-.muted{color:#5F6673}.sm{font-size:9px;margin-top:1px}
+.muted{color:#1A1A2E}.sm{font-size:9px;margin-top:1px}
 .chip{display:inline-block;font-size:9px;font-weight:600;border:1px solid;border-radius:3px;padding:0 4px;margin:0 2px 2px 0;white-space:nowrap}
 .chips{line-height:1.6}
 .urg{display:inline-block;font-size:9px;font-weight:700;border-radius:3px;padding:1px 5px}
@@ -4693,11 +4879,11 @@ h2 .cnt{font-size:11px;font-weight:500;color:#5F6673}
 .od{color:#DC2626;font-weight:600}.odt{font-size:8.5px;font-weight:700;text-transform:uppercase}
 .nw{white-space:nowrap}.pct{white-space:nowrap}
 .tn,.pn{white-space:nowrap}.sm.nw{white-space:nowrap}
-.more-note{margin:6px 18px 0;font-size:10px;color:#5F6673;font-style:italic}
+.more-note{margin:6px 18px 0;font-size:10px;color:#1A1A2E;font-style:italic}
 .lchip{display:inline-block;font-size:9px;border:1px solid #E2E4E8;background:#F0F1F3;border-radius:3px;padding:0 4px;margin:0 2px 2px 0;white-space:nowrap}
-.empty{margin:6px 18px;padding:12px;border:1px dashed #E2E4E8;border-radius:6px;color:#5F6673}
+.empty{margin:6px 18px;padding:12px;border:1px dashed #E2E4E8;border-radius:6px;color:#1A1A2E}
 .empty.good{color:#16A34A;border-color:#86EFAC;background:#F0FDF4}
-.defs{margin:14px 18px 0;font-size:10px;color:#5F6673;line-height:1.5;border-top:1px solid #E2E4E8;padding-top:10px}
+.defs{margin:14px 18px 0;font-size:10px;color:#1A1A2E;line-height:1.5;border-top:1px solid #E2E4E8;padding-top:10px}
 @media print{
   body{background:#fff}
   .toolbar{display:none}
@@ -6243,15 +6429,15 @@ function chgDetail(code){
     const x=i=>pl+(weeks.length<2?0:i*(W-pl-pr)/(weeks.length-1)), y=v=>pt+(hi-v)*(H-pt-pb)/span;
     const path=a=>a.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
     const wEnd=weeks.findIndex(w=>w>=r.end); const xEnd=wEnd<0?x(weeks.length-1):x(Math.max(0,wEnd-0.5));
-    const ticks=weeks.map((w,i)=>i%3===0?`<text x="${x(i)}" y="${H-8}" font-size="10" fill="#5F6673" text-anchor="middle">${chgFmtShort(w)}</text>`:'').join('');
+    const ticks=weeks.map((w,i)=>i%3===0?`<text x="${x(i)}" y="${H-8}" font-size="10" fill="#1A1A2E" text-anchor="middle">${chgFmtShort(w)}</text>`:'').join('');
     const svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Projected balance before and now">
       <rect x="${pl}" y="${pt}" width="${Math.max(0,xEnd-pl)}" height="${H-pt-pb}" fill="#EFF6FF"/>
       <text x="${pl+4}" y="${pt+12}" font-size="10" fill="#2563EB">${leadWeeks}-week lead time</text>
       <line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="#DC2626" stroke-width="1" stroke-dasharray="3 3"/>
       <text x="${pl-6}" y="${y(0)+3}" font-size="10" fill="#DC2626" text-anchor="end">0</text>
-      <text x="${pl-6}" y="${y(hi)+3}" font-size="10" fill="#5F6673" text-anchor="end">${Math.round(hi).toLocaleString()}</text>
-      <text x="${pl-6}" y="${y(lo)+3}" font-size="10" fill="#5F6673" text-anchor="end">${Math.round(lo).toLocaleString()}</text>
-      <path d="${path(pa)}" fill="none" stroke="#5F6673" stroke-width="2" stroke-dasharray="5 4"/>
+      <text x="${pl-6}" y="${y(hi)+3}" font-size="10" fill="#1A1A2E" text-anchor="end">${Math.round(hi).toLocaleString()}</text>
+      <text x="${pl-6}" y="${y(lo)+3}" font-size="10" fill="#1A1A2E" text-anchor="end">${Math.round(lo).toLocaleString()}</text>
+      <path d="${path(pa)}" fill="none" stroke="#1A1A2E" stroke-width="2" stroke-dasharray="5 4"/>
       <path d="${path(ca)}" fill="none" stroke="#2563EB" stroke-width="2.5"/>
       ${ca.map((v,i)=>v<0?`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="#DC2626"/>`:'').join('')}
       ${ticks}</svg>`;
@@ -6261,7 +6447,7 @@ function chgDetail(code){
     v2Panel(r.code+' | What changed',`
       <p>${lrEsc(r.d)}<br><small style="color:var(--muted2)">${lrEsc(r.v)} · Buyer ${lrEsc(r.b||'—')} · compared with ${lrEsc(chgState.base.name)}</small></p>
       <div style="margin:8px 0">${chgChips(r)}</div>
-      <div class="chg-legend"><span><i style="border-top:2px dashed #5F6673"></i>Before (${lrEsc(chgFmtShort(chgState.base.date))})</span><span><i style="border-top:3px solid #2563EB"></i>Now</span><span><i style="border-top:1px dashed #DC2626"></i>Zero</span></div>
+      <div class="chg-legend"><span><i style="border-top:2px dashed #1A1A2E"></i>Before (${lrEsc(chgFmtShort(chgState.base.date))})</span><span><i style="border-top:3px solid #2563EB"></i>Now</span><span><i style="border-top:1px dashed #DC2626"></i>Zero</span></div>
       ${svg}
       <div class="v2-kv"><div><small>Lowest balance in lead time</small><b>${r.pMin.toLocaleString()} → ${r.cMin.toLocaleString()}</b></div><div><small>First short week</small><b>${r.pNeg?chgFmtShort(r.pNeg):'—'} → ${r.cNeg?chgFmtShort(r.cNeg):'—'}</b></div>
         <div><small>On hand</small><b>${r.qohP.toLocaleString()} → ${r.qohC.toLocaleString()}</b></div><div><small>On-hand change not explained by receipts or usage</small><b>${r.U>0?'+':''}${r.U.toLocaleString()}</b></div></div>
@@ -6422,7 +6608,7 @@ function partChart(d, it, cur){
   const path=bal.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
   const area=`M${x(0)} ${y(0)} `+bal.map((v,i)=>'L'+x(i).toFixed(1)+' '+y(Math.min(v,0)).toFixed(1)).join(' ')+` L${x(weeks.length-1)} ${y(0)} Z`;
   const pos=weeks.map((w,i)=>it.w[w][0]>0?`<g><path d="M${x(i)-5} ${H-pb+2} L${x(i)+5} ${H-pb+2} L${x(i)} ${H-pb-6} Z" fill="#7C3AED"><title>${chgFmtShort(w)}: ${Math.round(it.w[w][0]).toLocaleString()} incoming</title></path></g>`:'').join('');
-  const ticks=weeks.map((w,i)=>i%3===0?`<text x="${x(i)}" y="${H-6}" font-size="10" fill="#5F6673" text-anchor="middle">${chgFmtShort(w)}</text>`:'').join('');
+  const ticks=weeks.map((w,i)=>i%3===0?`<text x="${x(i)}" y="${H-6}" font-size="10" fill="#1A1A2E" text-anchor="middle">${chgFmtShort(w)}</text>`:'').join('');
   const dots=bal.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${v<0?3.2:2.2}" fill="${v<0?'#DC2626':'#2563EB'}"><title>${chgFmtShort(weeks[i])}: balance ${Math.round(v).toLocaleString()} · demand ${Math.round(it.w[weeks[i]][1]).toLocaleString()} · incoming ${Math.round(it.w[weeks[i]][0]).toLocaleString()}</title></circle>`).join('');
   return `<div class="chg-legend"><span><i style="border-top:3px solid #2563EB"></i>Projected balance</span><span><i style="border-top:1px dashed #DC2626"></i>Zero</span><span><i style="border:0;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #7C3AED;margin-right:4px"></i>PO arrival</span>${nb?'<span><i style="border-top:2px solid #EA580C"></i>Need by</span>':''}</div>
   <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Projected balance by week">
@@ -6432,8 +6618,8 @@ function partChart(d, it, cur){
     <line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="#DC2626" stroke-dasharray="3 3"/>
     ${nb&&nb>=weeks[0]?`<line x1="${x(idxOf(nb))}" x2="${x(idxOf(nb))}" y1="${pt}" y2="${H-pb}" stroke="#EA580C" stroke-width="2"/>`:''}
     <text x="${pl-6}" y="${y(0)+3}" font-size="10" fill="#DC2626" text-anchor="end">0</text>
-    <text x="${pl-6}" y="${y(hi)+3}" font-size="10" fill="#5F6673" text-anchor="end">${Math.round(hi).toLocaleString()}</text>
-    ${lo<0?`<text x="${pl-6}" y="${y(lo)+3}" font-size="10" fill="#5F6673" text-anchor="end">${Math.round(lo).toLocaleString()}</text>`:''}
+    <text x="${pl-6}" y="${y(hi)+3}" font-size="10" fill="#1A1A2E" text-anchor="end">${Math.round(hi).toLocaleString()}</text>
+    ${lo<0?`<text x="${pl-6}" y="${y(lo)+3}" font-size="10" fill="#1A1A2E" text-anchor="end">${Math.round(lo).toLocaleString()}</text>`:''}
     <path d="${path}" fill="none" stroke="#2563EB" stroke-width="2.5"/>${dots}${pos}${ticks}</svg>`;
 }
 function partWeekTable(it, cur){
