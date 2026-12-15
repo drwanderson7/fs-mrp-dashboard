@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 process.env.TZ = 'America/Chicago';   // report dates and times in Central time
 import { handle, json, body, httpError, requireUser, getJSON, putJSON, store } from './_lib.js';
 import { makeEngine } from './_engine.js';
-import { buildEmail } from './_mail.js';
+import { buildActionEmail } from './_mail.js';
 
 const SETTINGS = 'reports/settings.json';
 const KEYFILE = 'reports/key.json';
@@ -100,18 +100,40 @@ async function loadTeam(s, today) {
   return { eng, m, teamKey, today };
 }
 
+// 2.39: the lines in the reports, and the email's numbers + lists (the same as the dashboard)
+function reportLines(eng, s) {
+  const all = eng.lines();
+  return s.lines && s.lines.length ? all.filter((l) => s.lines.includes(l)) : all.filter((l) => /^Line\s+\d+$/i.test(l));
+}
+function emailData(eng, lines, weeks) {
+  if (!eng.eval("typeof emailData==='function'")) throw new Error('index.html is older than 2.39; deploy the latest index.html.');
+  eng.ctx.__el = lines;
+  return JSON.parse(eng.eval(`JSON.stringify(emailData(__el, ${Number(weeks) || 4}))`));
+}
+const EMAIL_KEEP = 10;   // the email's part and trailer lists are kept on the last 10 saved days only
+async function readHistory(teamKey) {
+  const { data: w } = await getJSON(HISTORY, true);
+  if (!w || !w.enc) return [];
+  try { return openJSON(teamKey, w.enc).days || []; } catch (e) { console.warn('history could not be opened', e); return []; }
+}
+
 // 2.27: save today's numbers (one entry per Central date; a second run the same day replaces it)
 async function recordHistory(t, s) {
   if (!t.eng.eval("typeof trendSnapshot==='function'")) throw new Error('index.html is older than 2.27; deploy the latest index.html.');
   const snap = JSON.parse(t.eng.eval(`JSON.stringify(trendSnapshot(${TREND_WEEKS}))`));
   const pub = (e) => ({ id: e.id, name: e.name, publishedAt: e.publishedAt || 0, by: e.byName || e.by || '' });
   const entry = { date: t.today, at: Date.now(), mrp: pub(t.m.mrp), sched: pub(t.m.sched), ...snap };
+  // 2.39: what tomorrow's email compares against
+  try { const lines = reportLines(t.eng, s); if (lines.length) { const ed = emailData(t.eng, lines, s.daily.weeks); t.ed = ed;
+    entry.email = { weeks: ed.weeks, head: ed.head, keys: ed.keys, info: ed.info, byLine: ed.byLine.map((b) => ({ line: b.line, risk: b.risk })) }; } }
+  catch (e) { console.warn('email lists not saved', e); }
   const { data: w } = await getJSON(HISTORY, true);
   let days = [];
   if (w && w.enc) { try { days = openJSON(t.teamKey, w.enc).days || []; } catch (e) { console.warn('history could not be opened; starting a new one', e); } }
   days = days.filter((d) => d.date !== entry.date);
   days.push(entry); days.sort((a, b) => a.date.localeCompare(b.date));
   days = days.slice(-HISTORY_KEEP);
+  days.forEach((d, i) => { if (i < days.length - EMAIL_KEEP && d.email) { d.email = { weeks: d.email.weeks, head: d.email.head }; } });
   await putJSON(HISTORY, { enc: sealJSON(t.teamKey, { v: 1, days }), at: Date.now(), n: days.length, last: entry.date, lastRun: { at: Date.now(), ok: true, date: entry.date } });
   return entry;
 }
@@ -123,11 +145,9 @@ async function historyFailed(err) {
 export async function buildReport(kind, s, opts = {}) {
   const t = opts.loaded || await loadTeam(s, opts.today || centralNow().iso);
   const { eng, m, today } = t;
-  let lines = eng.lines();
-  lines = s.lines && s.lines.length ? lines.filter((l) => s.lines.includes(l)) : lines.filter((l) => /^Line\s+\d+$/i.test(l));
+  const lines = reportLines(eng, s);
   if (!lines.length) throw new Error('None of the chosen lines are on the schedule.');
   const weeks = kind === 'weekly' ? s.weekly.weeks : s.daily.weeks;
-  const st = eng.stats(lines, weeks);
   const ageDays = (t) => Math.floor((Date.now() - t) / 86400000);
   const stale = [m.mrp.publishedAt && ageDays(m.mrp.publishedAt) >= 3 ? `The MRP was published ${ageDays(m.mrp.publishedAt)} days ago` : '',
     m.sched.publishedAt && ageDays(m.sched.publishedAt) >= 3 ? `the schedule ${ageDays(m.sched.publishedAt)} days ago` : ''].filter(Boolean).join('; ');
@@ -143,7 +163,12 @@ export async function buildReport(kind, s, opts = {}) {
   const info = { kind, weeks, urgentOnly: kind === 'daily' && s.daily.urgentOnly, mrp: pub(m.mrp), sched: pub(m.sched), site: s.site,
     stale: stale ? stale.charAt(0).toUpperCase() + stale.slice(1) + '. The numbers below may be out of date.' : '', pdf: !!pdf, pdfError,
     settingsLine: `Steel lead ${s.leadWeeks} wk · arrive ${s.arrivalBuffer} wk early · shortages dated by ${s.dateMode === 'schedule' ? 'the schedule' : 'Sage'} · excluded lines: ${s.excluded.join(', ') || 'none'}.` };
-  const { html, subject } = buildEmail(st, info);
+  // 2.39: the action email. Compared with the last saved day before today that has the email's lists.
+  const ed = t.ed && t.ed.weeks === s.daily.weeks ? t.ed : emailData(eng, lines, s.daily.weeks);
+  info.mrpName = m.mrp.name;
+  const days = opts.history || await readHistory(t.teamKey);
+  const prev = days.filter((d) => d.date < today && d.email && d.email.keys).slice(-1)[0] || null;
+  const { html, subject } = buildActionEmail(ed, prev, days, info);
   return { html, subject, pdf, pdfError, today, manifest: m, lines };
 }
 

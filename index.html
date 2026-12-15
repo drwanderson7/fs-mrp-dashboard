@@ -862,6 +862,7 @@ table:has(#table-body) td:last-child .status-select, table:has(#late-po-body) td
 .fw-x{background:none;border:none;color:#CA8A04;cursor:pointer;font-size:14px;padding:0 2px}
 .ss-sub{color:var(--muted2);font-weight:400}
 
+/* 2.39 (12/15): new daily/weekly email (emailData): headline with change since the last report, what changed, Order now / Pull in / One part from clear, by line; weekly adds 4-week trend, suppliers to call, push out. #tab= links open a tab. */
 /* 2.38 (12/15): summary tiles on Trailers at Risk (due filter / Top Parts), Expedite (sorts) and Build Blockers (filters / rank) are clickable like Supplier Sheets (kTile, kNote); Not at risk is information only. */
 /* 2.37 (12/15): Supplier Sheets filtering: clickable section tiles, All / Order / Pull in / Push out switch over the supplier list, clickable count chips. */
 /* 2.36 (12/15): KPI tile circles use one set of line icons (BB_ICONS: truck, calendar, overdue, check, puzzle, box, doc, up, forward, clock) instead of characters/emoji. */
@@ -2734,7 +2735,7 @@ function setupDashboard(){
   requestAnimationFrame(()=>{
     buildChart();
     fillStartTab();
-    const _t=window.__curTab||getStartTab(); switchTab(_t); window.__curTab=_t; window.__dashReady=true;   // 2.33: first load opens on the chosen tab; later reloads stay put
+    const _t=window.__curTab||hashTab()||getStartTab(); switchTab(_t); window.__curTab=_t; window.__dashReady=true;   // 2.33: first load opens on the chosen tab; later reloads stay put
     // Double-check schedule data after render
     if(window.scheduleBase && window.scheduleBase.length && scheduleData.length===0){
       const rebulit2=buildScheduleFromMRP(allData, window.scheduleBase);
@@ -2984,6 +2985,48 @@ function trendSnapshot(horizonWeeks){
     orderMore:cnt('nopo'), expedite:cnt('haspo'), urg,
     trailers:{weeks:horizonWeeks, open, risk, crit, overdue, parts:blockAll.size, byLine},
     settings:{lead:leadWeeks, buf:arrivalBuffer, datedBy:window.__datedBy||dateMode, excl:[...getExcludedPL()]}};
+}
+
+// 2.39: everything the daily / weekly email needs, worked out here so the email always matches the dashboard.
+// Window = trailers due in the next `weeks` weeks plus overdue. keys = short lists the next day's email compares against.
+function emailData(lines, weeks){
+  const today=TODAY_STR, parts=allData||[];
+  const P={}; parts.forEach(d=>{ P[d.ItemCode]=d; });
+  const st=lrComputeStats(lines, weeks);
+  const ts=[]; st.stats.forEach(s=>s.ts.forEach(t=>ts.push(t)));
+  const risk=ts.filter(t=>t.at_risk_count>0);
+  const overdue=risk.filter(t=>t.due_date<today);
+  // parts in the window: how many window trailers each holds up
+  const held={}; risk.forEach(t=>(t.at_risk_parts||[]).forEach(p=>{ (held[p.ItemCode]=held[p.ItemCode]||[]).push(t.trailer); }));
+  const lite=d=>({code:d.ItemCode, desc:d.ItemCodeDesc||'', vendor:d.VendorName||'', buyer:d.BuyerCode||'', urg:d.urgency||'',
+    need:d.first_negative_week||'', short:Math.abs(+d.min_available||0), trs:(held[d.ItemCode]||[]).length});
+  const byNeed=(a,b)=>(a.need||'9999').localeCompare(b.need||'9999')||b.trs-a.trs||a.code.localeCompare(b.code);
+  // Order now: needs ordering (no PO or POs too small) and goes short within the steel lead time
+  const order=parts.filter(d=>urgMatch(d,'nopo') && partWhen(d)!=='later').map(d=>({...lite(d), noPO:!hasPO(d)})).sort(byNeed);
+  // Pull in: a PO arrives after the part goes short
+  const pull=parts.filter(d=>d.urgency==='EXPEDITE').map(d=>{ const p=(d.po_deliveries||[])[0]||{};
+    return {...lite(d), po:p.po||String(d.PurchaseOrders||'').split(',')[0].trim(), arrives:d.earliest_delivery||p.date||'', late:+d.days_late||0}; })
+    .sort((a,b)=>b.trs-a.trs||byNeed(a,b));
+  // One part from clear: window trailers held up by a single part
+  const one=risk.filter(t=>(t.at_risk_parts||[]).length===1).map(t=>{ const c=t.at_risk_parts[0].ItemCode, d=P[c]||{};
+    const po=(d.po_deliveries||[])[0];
+    return {trailer:t.trailer, due:t.due_date, line:t.line||'', customer:t.customer||'', model:t.model||'', code:c, desc:d.ItemCodeDesc||'',
+      vendor:d.VendorName||'', act:d.urgency==='EXPEDITE'?('Pull in'+(po&&po.po?' PO '+po.po:'')):(hasPO(d)?'Order more':'Order (no PO)')}; })
+    .sort((a,b)=>a.due.localeCompare(b.due)||a.trailer.localeCompare(b.trailer));
+  const byLine=st.stats.map(s=>{ const r=s.risk; const pc={}; r.forEach(t=>(t.at_risk_parts||[]).forEach(p=>{ pc[p.ItemCode]=(pc[p.ItemCode]||0)+1; }));
+    const top=Object.entries(pc).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0];
+    return {line:s.line, open:s.ts.length, risk:r.length, overdue:s.overdueRisk, one:r.filter(t=>(t.at_risk_parts||[]).length===1).length,
+      next:r.find(t=>t.due_date>=today)?.due_date||'', top:top?{code:top[0], n:top[1], desc:(P[top[0]]||{}).ItemCodeDesc||''}:null}; });
+  const shortNow=parts.filter(d=>d.short_now);
+  const pu=window.__pu&&window.__pu.rows||[];
+  const puSum={lines:pu.length, cancel:pu.filter(r=>(r.acts||[]).includes('cancel')).length, reduce:pu.filter(r=>(r.acts||[]).includes('reduce')).length, push:pu.filter(r=>(r.acts||[]).includes('push')).length};
+  const sup={}; pull.forEach(r=>{ if(!r.vendor) return; const o=sup[r.vendor]||(sup[r.vendor]={v:r.vendor, n:0, trs:0}); o.n++; o.trs+=r.trs; });
+  return {today, weeks,
+    head:{shortNow:shortNow.length, risk:risk.length, open:ts.length, overdue:overdue.length, order:order.length, noPO:order.filter(r=>r.noPO).length, pull:pull.length, one:one.length},
+    order, pull, one, byLine, puSum, pullSup:Object.values(sup).sort((a,b)=>b.n-a.n||b.trs-a.trs).slice(0,8),
+    info:{short:Object.fromEntries(shortNow.map(d=>[d.ItemCode,[d.ItemCodeDesc||'',d.VendorName||'',(held[d.ItemCode]||[]).length]])),
+          risk:Object.fromEntries(risk.map(t=>[t.trailer,[t.due_date,t.line||'',(t.at_risk_parts||[]).map(p=>p.ItemCode).slice(0,3).join(', ')]]))},
+    keys:{short:shortNow.map(d=>d.ItemCode).sort(), risk:risk.map(t=>t.trailer).sort(), order:order.map(r=>r.code).sort()}};
 }
 
 function trD(iso){ const [y,m,d]=String(iso).split('-').map(Number); return new Date(Date.UTC(y,m-1,d)).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}); }
@@ -3505,6 +3548,8 @@ function lpkSet(k){
 // 2.33: each person picks the tab the dashboard opens on (saved in this browser); after that it stays where you are
 const START_TAB_KEY='mrp_start_tab_v1';
 const START_TABS=[['overview','Overview'],['actions','Purchasing Queue'],['late-po','Expedite'],['pushout','Push Out / Cancel'],['suppliers','Supplier Sheets'],['schedule','Trailers at Risk'],['blockers','Build Blockers'],['mismatch','Sage vs Schedule'],['whereused','Where Used'],['changes','What Changed'],['trends','Trends'],['parts','All Parts']];
+// 2.39: a link like …/#tab=late-po (from the email buttons) opens that tab
+function hashTab(){ try{ const m=/tab=([\w-]+)/.exec(location.hash||''); return m&&START_TABS.some(x=>x[0]===m[1])?m[1]:null; }catch(e){ return null; } }
 function getStartTab(){ try{ const v=localStorage.getItem(START_TAB_KEY); return START_TABS.some(x=>x[0]===v)?v:'overview'; }catch(e){ return 'overview'; } }
 function setStartTab(v){ try{ localStorage.setItem(START_TAB_KEY,v); }catch(e){} }
 function fillStartTab(){ const el=document.getElementById('start-tab-sel'); if(!el||el.options.length) return; const cur=getStartTab(); el.innerHTML=START_TABS.map(([k,l])=>`<option value="${k}"${k===cur?' selected':''}>${l}</option>`).join(''); }
@@ -4657,7 +4702,7 @@ function v2Help(){ v2Panel('Help', ''
   +'<h3>Work statuses</h3><p>Every tab uses the same four statuses: <b>— Not started</b>, <b>📞 Contacted supplier</b>, <b>📋 PO / date set</b> and <b>✅ Confirmed</b>.</p><p><b>⚠ Changed since set</b> appears under a status when the part changed after the status was chosen: it now goes short sooner, the shortage got bigger, or its PO changed (new, gone, or different). Hover over the tag to see what changed. After you have checked it, click the tag to mark the status current. To list them all, open <b>All Parts</b> and choose <b>Work Status → ⚠ Changed since set</b>. The count also shows in the green status summary in the header.</p>'
   +'<h3>Urgency filters</h3><p><b>⏱ Short now</b> (Purchasing Queue and All Parts) shows parts that are already short this week: their balance goes negative this week or earlier. These are the ones holding up builds today. A red <b>Short now</b> tag also appears under the Goes Negative date. <b>No buyer</b> (buyer filters) shows flagged parts that have no buyer code in the MRP, so they don’t get missed.</p><p>The <b>Status</b> column stays pinned to the right edge of wide tables, so you can set a status without scrolling sideways.</p>'
   +'<h3>How the schedule is read</h3><p>Trailers in the <b>Completions</b> group, or with <b>Inspected &amp; Completed</b> set to <b>Done</b>, are done (Ship Hold is still open). Trailers in a <b>Line</b> group (and Military) are open. Trailers without a due date are left out of the trailer views (Overview, Trailers at Risk, By Week, Line Reports) until they get one; parts are still flagged from the MRP. Columns are found by their header names (Name, Due Date, Customer, Model, WIP Progress), so moving columns on the Monday board does not break anything. Only Name and Due Date are required; if either is missing, a notice says so.</p><p><b>Product lines.</b> Consignment product lines (0003, 0019, 0041, 0045, FAST, 0069) are left out by default. Your choices under <b>Advanced: individual product line control</b> on the start screen are kept every time you load an MRP or select Recalculate.</p><p><b>Clearing statuses.</b> Open <b>Data &amp; Settings</b> and select <b>Clear all statuses…</b>. When signed in, only an admin can do this, because it clears them for the whole team.</p>'
-  +'<h3>📧 Scheduled Line Report emails (admin)</h3><p>An admin can have the server email the Line Report every weekday morning: a daily report (by default critical and expedite trailers due in the next 4 weeks) and a full weekly report, with the printable Line Report attached as a PDF. Set it up in <b>Data &amp; Settings → Scheduled Line Report emails</b>: add the email addresses, pick the lines, select <b>Preview</b> to check it, <b>Send a test to me</b>, then <b>Save and turn on</b>. It uses the files most recently published to the team, and warns in the email when they are 3 or more days old.</p>'
+  +'<h3>📧 Scheduled Line Report emails (admin)</h3><p>An admin can have the server email a report every weekday morning. It covers trailers due in the next 4 weeks plus overdue, with the printable Line Report attached as a PDF:</p><ol><li><b>Headline:</b> parts short now, trailers blocked, overdue and blocked, parts to order, each with ▲/▼ for the change since the last report (green = better, red = worse).</li><li><b>What changed:</b> parts that newly went short or cleared, and trailers that newly became blocked or cleared.</li><li><b>Order now:</b> parts short within the steel lead time with no PO or too little on order, the ones holding up the most trailers first.</li><li><b>Pull in:</b> parts whose PO arrives after the part goes short.</li><li><b>One part from clear:</b> each part that on its own would clear blocked trailers, with those trailers.</li><li><b>By line:</b> open, blocked, overdue and 1 part away for each line, and the part holding up the most.</li></ol><p>The weekly report adds the last 4 weeks, the suppliers to call and the Push Out / Cancel totals. The buttons at the bottom open the dashboard on that tab. The change since the last report starts with the second report after this version is deployed, because each day’s lists are saved when the report runs.</p><p> Set it up in <b>Data &amp; Settings → Scheduled Line Report emails</b>: add the email addresses, pick the lines, select <b>Preview</b> to check it, <b>Send a test to me</b>, then <b>Save and turn on</b>. It uses the files most recently published to the team, and warns in the email when they are 3 or more days old.</p>'
   +'<h3>PO details</h3><p>Click any PO number (Purchasing Queue, All Parts, Expedite, Trailers at Risk, the Overview, part details and What Changed) to see everything on that PO in the MRP: each part, the week it arrives, the quantity, whether that part is short, and whether the line arrives after the part’s need-by date. Received quantities and prices aren’t in the MRP, so they don’t show.</p>'
   +'<h3>Excluded product lines</h3><p>Consignment lines (0003, 0019, 0041, 0045) plus FAST and 0069 are left out by default. To change which lines are left out, open <b>Data &amp; Settings</b>, check or uncheck lines under <b>Excluded product lines</b>, then select <b>Apply and recalculate</b>. Your choice is remembered in this browser, and the header shows the excluded lines.</p>'
   +'<h3>📅 Sage vs Schedule</h3><p>Sage should need a trailer’s parts in the MRP week 2 weeks before the trailer’s schedule due date (the schedule’s Parts Delivery Date). This tab lists every open trailer where it doesn’t: <b>Sage later</b> (the riskiest: parts may be needed sooner than the dashboard shows), <b>Sage earlier</b> (parts may look more urgent than they are), <b>Past due in Sage</b> but due later on the schedule, <b>Past due in both</b> but not in Completions, <b>Not in Sage</b> (open trailers at 0% WIP with no parts demand in the MRP, so their shortages can’t be seen), and trailers <b>Listed twice</b> on the schedule. <b>Gap</b> is Sage’s week minus the week it should be. Click a card to filter, a column heading to sort, or a trailer to see its short parts. Fix the dates in Sage or on the schedule and the list shrinks with the next files.</p>'
@@ -5394,8 +5439,8 @@ async function erLoad(){
     <div class="er-l">Lines<div class="pl-set er-lines">${lineBoxes||'<span class="tc-small">Load a schedule to choose lines.</span>'}</div></div>
     <div class="er-grid">
       <label><input type="checkbox" id="er-daily"${s.daily.on?' checked':''}> <b>Daily</b> (Mon–Fri): trailers due in the <select id="er-dweeks" class="ctrl-sel">${wkOpts(s.daily.weeks,[2,4,6,8])}</select>
-        <br><label style="margin-left:22px"><input type="checkbox" id="er-urgent"${s.daily.urgentOnly?' checked':''}> list only critical and expedite trailers in the email</label></label>
-      <label><input type="checkbox" id="er-weekly"${s.weekly.on?' checked':''}> <b>Weekly</b> on <select id="er-wday" class="ctrl-sel">${dayOpts}</select>: trailers due in the <select id="er-wweeks" class="ctrl-sel">${wkOpts(s.weekly.weeks,[4,8,12,0])}</select></label>
+ plus overdue<input type="checkbox" id="er-urgent" hidden${s.daily.urgentOnly?' checked':''}></label>
+      <label><input type="checkbox" id="er-weekly"${s.weekly.on?' checked':''}> <b>Weekly</b> on <select id="er-wday" class="ctrl-sel">${dayOpts}</select> (adds the last 4 weeks, suppliers to call and push out): the PDF covers trailers due in the <select id="er-wweeks" class="ctrl-sel">${wkOpts(s.weekly.weeks,[4,8,12,0])}</select></label>
       <label><input type="checkbox" id="er-pdf"${s.pdf?' checked':''}> Attach the Line Report PDF</label>
       <label><input type="checkbox" id="er-new"${s.onlyIfNew?' checked':''}> Only send when a new MRP or schedule has been published since the last email</label>
     </div>
