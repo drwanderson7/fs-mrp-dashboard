@@ -618,6 +618,7 @@ td{line-height:1.4}
 .bb-kpi{display:flex;gap:12px;align-items:center;background:#FFFFFF;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
 .bb-ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex:none}
 .bb-kn{font-size:26px;font-weight:800;line-height:1.1}.bb-kl{font-weight:700;font-size:13px;color:#1A1A2E}.bb-ks{font-size:11.5px;color:#1A1A2E}
+.bb-kpis.bb-tight{padding:0 0 14px}
 .bb-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:0 16px 14px}
 .bb-card{min-width:0}.bb-card .tbl-wrap{overflow-x:auto}
 .bb-card{background:#FFFFFF;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
@@ -803,6 +804,7 @@ table:has(#table-body) td:last-child .status-select, table:has(#late-po-body) td
 
 /* 2.13 urgency cards + stale statuses */
 .stats-row.urg-row{display:flex!important;flex-wrap:wrap;align-items:stretch;gap:10px}
+.stats-row.urg-row.urg-hide{display:none!important}
 .stats-row.urg-row .urg-card{flex:1 1 150px;min-width:150px;cursor:pointer}
 .stats-row.urg-row .urg-grp{flex:0 0 auto;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted2);text-align:center;padding:4px 0;border-right:2px solid var(--border)}
 .stats-row.urg-row .urg-grp:not(:first-child){margin-left:10px}
@@ -849,6 +851,8 @@ table:has(#table-body) td:last-child .status-select, table:has(#late-po-body) td
 .fw-x{background:none;border:none;color:#CA8A04;cursor:pointer;font-size:14px;padding:0 2px}
 .ss-sub{color:var(--muted2);font-weight:400}
 
+/* 2.36 (12/15): KPI tile circles use one set of line icons (BB_ICONS: truck, calendar, overdue, check, puzzle, box, doc, up, forward, clock) instead of characters/emoji. */
+/* 2.35 (12/15): urgency cards only on Overview and All Parts; timing cards read When it goes short: Short now / In the next N weeks / After N weeks; page summaries on Trailers at Risk (trkRender) and Expedite (lpkRender). */
 /* 2.34 (12/15): Build Blockers tab (parts holding up the most trailers, Clears alone, Almost clear trailers, trailer panel, export) and Supplier Sheets tab (per supplier: order / pull in / push out-cancel, search, export); both in Open the dashboard on. */
 /* 2.33 (12/15): menu grouped into Buy / Production / Track (All Parts under Track), emoji icons dropped from the menu; Open the dashboard on (per browser); reloads keep the current tab. */
 /* 2.32 (12/15): no gray text: --muted / --muted2 and every former #5F6673 are now near-black #1A1A2E (labels are told apart by size and weight); email too. */
@@ -1327,6 +1331,7 @@ table:has(#table-body) td:last-child .status-select, table:has(#late-po-body) td
 
     <!-- LATE PO TAB -->
     <div id="view-late-po" style="display:none">
+      <div id="lp-kpis" class="bb-kpis bb-tight"></div>
       <div class="table-card">
         <div class="export-bar" style="background:#faf5ff;border-bottom-color:#e9d5ff">
           <span class="export-bar-label" style="color:#7c3aed">Open PO exists but will arrive <strong>after</strong> the shortage date — call supplier to pull in the delivery</span>
@@ -1390,6 +1395,7 @@ table:has(#table-body) td:last-child .status-select, table:has(#late-po-body) td
 </div><!-- /dashboard -->
 <!-- SCHEDULE VIEW -->
 <div id="view-schedule" style="display:none">
+ <div id="trk-kpis" class="bb-kpis bb-tight"></div>
  <div class="sched-card">
   <div class="sched-toolbar">
     <p class="sched-desc">Trailers scheduled to build with parts that have shortages — sorted by due date<span id="sched-hidden-note" style="color:var(--muted2)"></span></p>
@@ -3102,7 +3108,7 @@ function trRender(){
 }
 function trExport(){
   const days=trDays(), lines=[...new Set(days.flatMap(d=>Object.keys((d.trailers&&d.trailers.byLine)||{})))].sort(lrLineSort);
-  const hdr=['Date','MRP file','Schedule file','Parts short now','Within lead time','Later','Flagged parts','Order more','Expedite (PO late)', ...TREND_URG.map(u=>u[0]+u.slice(1).toLowerCase()),
+  const hdr=['Date','MRP file','Schedule file','Parts short now','Short within lead time','Short after lead time','Flagged parts','Order more','Expedite (PO late)', ...TREND_URG.map(u=>u[0]+u.slice(1).toLowerCase()),
     'Trailers open','Trailers at risk','Held by a critical part','Overdue at risk','Parts blocking trailers', ...lines.flatMap(l=>[l+' open', l+' at risk', l+' parts blocking']), 'Dated by','Steel lead (wk)'];
   const rows=days.map(d=>{ const t=d.trailers||{}, bl=t.byLine||{};
     return [d.date, d.mrp?d.mrp.name:'', d.sched?d.sched.name:'', d.shortNow, d.leadtime, d.later, d.flagged, d.orderMore, d.expedite, ...TREND_URG.map(u=>(d.urg||{})[u]??''),
@@ -3294,7 +3300,22 @@ function bbAction(d){
   return `<span class="cchip c-orange">Order more</span> Open PO is short`;
 }
 function bbUrg(u){ u=u||'LOW'; return `<span class="cchip ${u==='CRITICAL'?'c-red':u==='EXPEDITE'?'c-purple':u==='HIGH'?'c-orange':u==='MEDIUM'?'c-yellow':'c-green'}">${u[0]+u.slice(1).toLowerCase()}</span>`; }
-function bbKpi(icon, bg, col, n, label, sub){ return `<div class="bb-kpi"><div class="bb-ic" style="background:${bg};color:${col}">${icon}</div><div><div class="bb-kn" style="color:${col}">${n}</div><div class="bb-kl">${label}</div><div class="bb-ks">${sub}</div></div></div>`; }
+// 2.36: one set of line icons for the KPI tiles (drawn in the tile's status color)
+const BB_ICONS={
+  truck:'<path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3.5 3.5v2.5h-7.5"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  overdue:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v3.2"/><circle cx="12" cy="18.6" r=".7" fill="currentColor" stroke="none"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  puzzle:'<path d="M9 4.5a2.5 2.5 0 0 1 5 0V6h4v4h-1.5a2.5 2.5 0 0 0 0 5H18v4H6v-4h1.5a2.5 2.5 0 0 0 0-5H6V6h3z"/>',
+  puzzle2:'<rect x="3" y="8" width="10" height="10" rx="2"/><rect x="11" y="4" width="10" height="10" rx="2"/>',
+  box:'<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>',
+  doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  up:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+  forward:'<path d="M4 7l6 5-6 5zM12 7l6 5-6 5z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+};
+const bbIcon=k=>BB_ICONS[k]?`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BB_ICONS[k]}</svg>`:k;
+function bbKpi(icon, bg, col, n, label, sub){ return `<div class="bb-kpi"><div class="bb-ic" style="background:${bg};color:${col}">${bbIcon(icon)}</div><div><div class="bb-kn" style="color:${col}">${n}</div><div class="bb-kl">${label}</div><div class="bb-ks">${sub}</div></div></div>`; }
 function bbRender(){
   const r=document.getElementById('bb-root'); if(!r) return;
   if(!(scheduleData||[]).length){ r.innerHTML='<p class="mm-desc" style="padding:24px">Load the production schedule to see which parts hold up trailers.</p>'; return; }
@@ -3305,10 +3326,10 @@ function bbRender(){
   r.innerHTML=`<div class="sched-toolbar"><p class="mm-desc">The short parts holding up the most trailers due in the window. <b>Clears alone</b> = trailers where this is the only short part, so getting it in makes them buildable. Click a part, trailer or PO for details.</p>
     <div class="tb-row"><select class="ctrl-sel" onchange="bbState.win=this.value;bbRender()">${[['2','Overdue + next 2 weeks'],['4','Overdue + next 4 weeks'],['8','Overdue + next 8 weeks'],['all','All open trailers']].map(([v,l])=>`<option value="${v}"${bbState.win===v?' selected':''}>${l}</option>`).join('')}</select>
     <span class="result-ct">${trs.length} trailers at risk in this window</span><div class="tb-right"><button class="export-btn" onclick="bbExport()">⬇ Export Excel</button></div></div></div>
-  <div class="bb-kpis">${bbKpi('🚛','#FFF7ED','#EA580C',trs.length,'Trailers at risk','Due in the window, at least one short part')}
-    ${bbKpi('✓','#F0FDF4','#16A34A',one,'Blocked by just 1 part','One buy from buildable')}
-    ${bbKpi('2','#FEFCE8','#CA8A04',two,'Blocked by 2 parts','Two buys from buildable')}
-    ${bbKpi('★','#EFF6FF','#2563EB',solo,'Parts that clear a trailer alone','The highest-value buys')}</div>
+  <div class="bb-kpis">${bbKpi('truck','#FFF7ED','#EA580C',trs.length,'Trailers at risk','Due in the window, at least one short part')}
+    ${bbKpi('puzzle','#F0FDF4','#16A34A',one,'Blocked by just 1 part','One buy from buildable')}
+    ${bbKpi('puzzle2','#FEFCE8','#CA8A04',two,'Blocked by 2 parts','Two buys from buildable')}
+    ${bbKpi('check','#EFF6FF','#2563EB',solo,'Parts that clear a trailer alone','The highest-value buys')}</div>
   <div class="bb-stack">
     <div class="bb-card"><div class="bb-ct">Parts holding up the most trailers <span class="bb-hint">${parts.length} parts · click a column with ▼ to change the order</span></div>
       <div class="tbl-wrap"><table class="chg-week bb-tbl"><thead><tr><th>#</th><th>Part</th><th>Supplier · Buyer</th><th>Urgency</th>${sortTh('held','Trailers held','Trailers in the window this part holds up')}${sortTh('alone','Clears alone','Trailers where this is the only short part')}<th>First due</th><th>Do this</th></tr></thead><tbody>
@@ -3378,7 +3399,7 @@ function ssRender(){
       <p class="tc-small">${list.length} suppliers with something to do · most urgent first</p></div>
     <div class="ss-main"><div class="ss-head"><div><div class="ss-title">${lrEsc(s.v)}</div><div class="bb-sub" style="font-size:13px">Buyer ${[...s.buyers].sort().join(', ')||'—'} · one call covers everything below</div></div>
       <div class="ss-btns"><button class="export-btn" onclick="ssExport()">⬇ Export for supplier</button></div></div>
-      <div class="bb-kpis" style="padding:10px 0">${bbKpi('+','#FEF2F2','#DC2626',ord.length,'Parts to order','No PO, or the open PO is too small')}${bbKpi('▲','#F5F3FF','#7C3AED',pull.length,'POs to pull in','Arrive after the part goes short')}${bbKpi('⏩','#EFF6FF','#2563EB',push.length,'PO lines to push out / cancel','Arrive before they’re needed')}</div>
+      <div class="bb-kpis" style="padding:10px 0">${bbKpi('box','#FEF2F2','#DC2626',ord.length,'Parts to order','No PO, or the open PO is too small')}${bbKpi('up','#F5F3FF','#7C3AED',pull.length,'POs to pull in','Arrive after the part goes short')}${bbKpi('forward','#EFF6FF','#2563EB',push.length,'PO lines to push out / cancel','Arrive before they’re needed')}</div>
       <div class="ss-sec" style="background:#FEF2F2;border-color:#FCA5A5"><b style="color:#DC2626">1 · Order</b> <span>${ord.length} part${ord.length===1?'':'s'}, soonest need first</span></div>
       <div class="tbl-wrap"><table class="chg-week ss-tbl"><thead><tr><th>Part</th><th>Description</th><th>Urgency</th><th class="num">Order qty</th><th>Need by</th><th>Order by</th><th class="num">Trailers</th><th>Note</th></tr></thead><tbody>
       ${ord.map(d=>`<tr><td>${partA(d.ItemCode)}</td><td><div class="bb-v" style="max-width:260px">${lrEsc(d.ItemCodeDesc||'')}</div></td><td>${bbUrg(d.urgency)}</td><td class="num"><b>${Math.ceil(-(d.min_available||0)).toLocaleString()}</b></td><td class="nw">${mmShort(d.need_by)}</td><td class="nw">${mmShort(d.order_deadline)}</td><td class="num">${(d.at_risk_trailers||[]).length}</td><td>${d.open_po_qty?'Add to open PO '+poA(d.PurchaseOrders):'New PO'}</td></tr>`).join('')||'<tr><td colspan="8">Nothing to order.</td></tr>'}</tbody></table></div>
@@ -3401,6 +3422,33 @@ function ssExport(){
   downloadXLSX(sheets, 'Supplier_'+s.v.replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40)+'.xlsx');
 }
 
+// 2.35: page summaries for Trailers at Risk and Expedite (icon circle + status-colored number)
+function trkRender(){
+  const el=document.getElementById('trk-kpis'); if(!el) return;
+  const today=TODAY_STR, risk=(scheduleData||[]).filter(t=>t.at_risk_count>0&&t.due_date);
+  const riskSet=new Set(risk.map(t=>t.trailer));
+  const open=(window.scheduleBase||[]).filter(t=>t.due_date&&!schedDone(t));
+  const clear=open.filter(t=>!riskSet.has(t.trailer)).length;
+  const overdue=risk.filter(t=>t.due_date<today).length;
+  const in4=risk.filter(t=>t.due_date>=today&&t.due_date<=mmIso(new Date(today+'T00:00:00Z').getTime()+4*MM_WEEK)).length;
+  const parts=new Set(); risk.forEach(t=>(t.at_risk_parts||[]).forEach(p=>parts.add(p.ItemCode)));
+  el.innerHTML=!risk.length&&!open.length?'':bbKpi('truck','#FFF7ED','#EA580C',risk.length.toLocaleString(),'Trailers at risk',`Open trailers with at least one short part (of ${open.length.toLocaleString()} open)`)
+    +bbKpi('overdue','#FEF2F2','#DC2626',overdue.toLocaleString(),'Overdue and at risk','Past the schedule due date, still short')
+    +bbKpi('calendar','#FEFCE8','#CA8A04',in4.toLocaleString(),'Due in the next 4 weeks','At risk and due soon')
+    +bbKpi('check','#F0FDF4','#16A34A',clear.toLocaleString(),'Not at risk','Open trailers with no short parts')
+    +bbKpi('box','#EFF6FF','#2563EB',parts.size.toLocaleString(),'Parts blocking them','Different short parts behind these trailers');
+}
+function lpkRender(){
+  const el=document.getElementById('lp-kpis'); if(!el) return;
+  const L=latePOData||[]; if(!L.length){ el.innerHTML=''; return; }
+  const pos=new Set(), trs=new Set(); let worst=0, sum=0, n=0;
+  L.forEach(d=>{ (d.po_deliveries||[]).forEach(p=>{ if(p.po) pos.add(p.po); }); (d.at_risk_trailers||[]).forEach(t=>trs.add(t)); const x=+d.po_days_late_vs_need||0; if(x>0){ worst=Math.max(worst,x); sum+=x; n++; } });
+  const sup=new Set(L.map(d=>d.VendorName).filter(Boolean)).size;
+  el.innerHTML=bbKpi('up','#F5F3FF','#7C3AED',L.length.toLocaleString(),'Parts to pull in','A PO arrives after the part goes short')
+    +bbKpi('doc','#EFF6FF','#2563EB',pos.size.toLocaleString(),'POs involved',`Across ${sup} supplier${sup===1?'':'s'}`)
+    +bbKpi('truck','#FFF7ED','#EA580C',trs.size.toLocaleString(),'Trailers waiting','Trailers short of these parts')
+    +bbKpi('clock','#FEF2F2','#DC2626',n?Math.round(sum/n)+' days':'—','Average days late',`Latest is ${worst} days after it’s needed`);
+}
 // 2.33: each person picks the tab the dashboard opens on (saved in this browser); after that it stays where you are
 const START_TAB_KEY='mrp_start_tab_v1';
 const START_TABS=[['overview','Overview'],['actions','Purchasing Queue'],['late-po','Expedite'],['pushout','Push Out / Cancel'],['suppliers','Supplier Sheets'],['schedule','Trailers at Risk'],['blockers','Build Blockers'],['mismatch','Sage vs Schedule'],['whereused','Where Used'],['changes','What Changed'],['trends','Trends'],['parts','All Parts']];
@@ -3416,7 +3464,10 @@ function switchTab(t){
   const x=TAB_TITLES[t]||TAB_TITLES.overview;
   document.getElementById('workspace-title').textContent=x[0];
   document.getElementById('workspace-sub').textContent=x[1];
-  const sr=document.querySelector('.stats-row'); if(sr) sr.classList.toggle('slim', t!=='overview');   // slim cards on every tab but Overview
+  // 2.35: the all-parts urgency cards only show where they fit: Overview (full) and All Parts (slim, they filter it). Other tabs have their own summary.
+  const sr=document.querySelector('.stats-row'); if(sr){ sr.classList.toggle('slim', t!=='overview'); sr.classList.toggle('urg-hide', !(t==='overview'||t==='parts')); }
+  if(t==='schedule') trkRender();
+  if(t==='late-po') lpkRender();
   if(t==='actions') buildActionTable();
   if(t==='parts') applyFilters();
   if(t==='schedule') renderSchedule();
@@ -4545,7 +4596,7 @@ function v2Help(){ v2Panel('Help', ''
   +'<h3>Line Reports (PDF)</h3><p>On <b>Trailers at Risk</b>, select <b>📄 Line Reports</b>. Pick the lines, a time window and the sections, then select <b>Generate PDF report</b>. A report window opens with the print dialog; choose <b>Save as PDF</b>. The summary page compares the lines and lists the parts blocking the most trailers across all selected lines. Each line then gets its own page: at-risk trailers with their blocking parts, the parts to chase (supplier, buyer, PO) and the trailers that look good. Line Reports need the production schedule loaded. If the report window does not open, allow pop-ups for this file.</p>'
   +'<h3>Part details and notes</h3><p>Click any part number to open its details: the work status, key numbers, a <b>projected balance</b> chart for the coming weeks (blue line, red where it goes below zero, purple triangles where POs arrive, orange line at the need-by date), the week-by-week numbers, its <b>open POs</b> (any arriving after the need-by date are marked), and the <b>trailers at risk</b> with their line, due date, customer and WIP.</p><p><b>Notes.</b> Type a note at the bottom of the part details and select <b>Add note</b>, for example “Supplier says ships 3/12”. When you are signed in, notes are shared with the team and show who wrote them. Yours are saved within a few seconds; others see them the next time their dashboard checks (about every 10 minutes, or when they come back to the tab). You can delete your own notes. Parts with notes show a 📝 badge next to the part number; hover over it for the latest note, or click it to open the part. Excel exports include a <b>Latest note</b> column.</p>'
   +'<h3>File date warnings</h3><p>A yellow notice under the page title appears when the MRP is more than a week old, or when the MRP and schedule are more than 2 working days apart. The dates come from the file names (for example <b>MRP_REPORT_10.29.26</b>, and the number at the end of a Monday export), or from when the file was saved. Select ✕ to hide the notice until the next file is loaded.</p>'
-  +'<h3>How a part is flagged</h3><p>The dashboard reads the projected <b>Available</b> balance the MRP gives for each part and week (on hand, plus POs, minus trailer demand). A part is flagged when that balance goes <b>below zero in any week</b>; POs that arrive in time are already counted in it. <b>Goes negative</b> is the first short week, <b>Lowest balance</b> (and the recommended quantity) is the most negative week, the <b>order-by date</b> is the goes-negative week minus the steel lead time, and the <b>need-by date</b> is the goes-negative week minus the arrival buffer. If a PO arrives after the part goes short, it is <b>Expedite</b>. Otherwise it needs ordering (no PO, or <b>PO too small</b>) and its urgency comes from the order-by date: passed = Critical, within 14 days = High, within 28 days = Medium, later = Low.</p><p><b>Trailers at risk.</b> For each short part, the dashboard lists every trailer that needs it: past-due trailers (the MRP’s TrailerNumbers, whose demand is in PriorSO) and the trailers in each week’s SalesOrders. It sorts them by <b>schedule due date, soonest first</b> (trailers not on the schedule use their MRP week) and hands out the stock in that order: on hand plus POs that have arrived by the week the trailer needs the part. A trailer that can’t get its full quantity by the week it needs the part is <b>at risk</b>, and it stays first in line for the next stock that arrives, so the trailers after it are at risk too until enough stock has come in. So if a part is 1 short in a week with 10 trailers, only the last-due trailer is flagged. Each trailer’s quantity comes from the MRP workbook’s <b>MRP Sub Report Data</b> sheet (sales order, item, quantity) when Sage lists that trailer there. Sage’s week total always wins: if the listed quantities don’t add up to it, they are scaled to match. Trailers Sage doesn’t list share what is left of the week’s demand evenly, and their quantities show <i>est.</i> in part details. If the sheet is missing from the MRP file, every week’s demand is split evenly. Trailers in <b>Completions</b> are skipped (they get no stock), and the Trailers at Risk header links to a list of completed trailers that Sage still has parts demand for, so they can be cleaned up. Line, due date, customer and WIP come from the schedule; trailers in Completions or without a due date are left out of the trailer views.</p><h3>Urgency cards</h3><p>The cards at the top answer two questions, and each group adds up to all flagged parts. <b>When short:</b> <b>⏱ Short now</b> (already short this week), <b>Within lead time</b> (goes short in the next steel lead time) and <b>Later</b>. <b>What to do:</b> <b>Order more</b> (no PO, or the POs arrive in time but are too small — the parts tagged <b>PO too small</b>) and <b>▲ Expedite</b> (a PO arrives after the part goes short; call to pull it in). Click a card to list those parts in All Parts. Cards with no parts are hidden. In the tables, <b>Order now</b> means the order-by date has passed; hover over it to see by how many days.</p>'
+  +'<h3>How a part is flagged</h3><p>The dashboard reads the projected <b>Available</b> balance the MRP gives for each part and week (on hand, plus POs, minus trailer demand). A part is flagged when that balance goes <b>below zero in any week</b>; POs that arrive in time are already counted in it. <b>Goes negative</b> is the first short week, <b>Lowest balance</b> (and the recommended quantity) is the most negative week, the <b>order-by date</b> is the goes-negative week minus the steel lead time, and the <b>need-by date</b> is the goes-negative week minus the arrival buffer. If a PO arrives after the part goes short, it is <b>Expedite</b>. Otherwise it needs ordering (no PO, or <b>PO too small</b>) and its urgency comes from the order-by date: passed = Critical, within 14 days = High, within 28 days = Medium, later = Low.</p><p><b>Trailers at risk.</b> For each short part, the dashboard lists every trailer that needs it: past-due trailers (the MRP’s TrailerNumbers, whose demand is in PriorSO) and the trailers in each week’s SalesOrders. It sorts them by <b>schedule due date, soonest first</b> (trailers not on the schedule use their MRP week) and hands out the stock in that order: on hand plus POs that have arrived by the week the trailer needs the part. A trailer that can’t get its full quantity by the week it needs the part is <b>at risk</b>, and it stays first in line for the next stock that arrives, so the trailers after it are at risk too until enough stock has come in. So if a part is 1 short in a week with 10 trailers, only the last-due trailer is flagged. Each trailer’s quantity comes from the MRP workbook’s <b>MRP Sub Report Data</b> sheet (sales order, item, quantity) when Sage lists that trailer there. Sage’s week total always wins: if the listed quantities don’t add up to it, they are scaled to match. Trailers Sage doesn’t list share what is left of the week’s demand evenly, and their quantities show <i>est.</i> in part details. If the sheet is missing from the MRP file, every week’s demand is split evenly. Trailers in <b>Completions</b> are skipped (they get no stock), and the Trailers at Risk header links to a list of completed trailers that Sage still has parts demand for, so they can be cleaned up. Line, due date, customer and WIP come from the schedule; trailers in Completions or without a due date are left out of the trailer views.</p><h3>Urgency cards</h3><p>The cards at the top answer two questions, and each group adds up to all flagged parts. <b>When it goes short:</b> <b>⏱ Short now</b> (already short this week), <b>In the next 8 weeks</b> and <b>After 8 weeks</b> (the number follows the Steel lead setting). <b>What to do:</b> <b>Order more</b> (no PO, or the POs arrive in time but are too small — the parts tagged <b>PO too small</b>) and <b>▲ Expedite</b> (a PO arrives after the part goes short; call to pull it in). Click a card to list those parts in All Parts. Cards with no parts are hidden. These cards show on <b>Overview</b> and <b>All Parts</b> only; the other pages open with their own summary (for example <b>Trailers at Risk</b>: at risk, overdue, due in the next 4 weeks, not at risk and parts blocking; <b>Expedite</b>: parts to pull in, POs, trailers waiting and days late). In the tables, <b>Order now</b> means the order-by date has passed; hover over it to see by how many days.</p>'
   +'<h3>Work statuses</h3><p>Every tab uses the same four statuses: <b>— Not started</b>, <b>📞 Contacted supplier</b>, <b>📋 PO / date set</b> and <b>✅ Confirmed</b>.</p><p><b>⚠ Changed since set</b> appears under a status when the part changed after the status was chosen: it now goes short sooner, the shortage got bigger, or its PO changed (new, gone, or different). Hover over the tag to see what changed. After you have checked it, click the tag to mark the status current. To list them all, open <b>All Parts</b> and choose <b>Work Status → ⚠ Changed since set</b>. The count also shows in the green status summary in the header.</p>'
   +'<h3>Urgency filters</h3><p><b>⏱ Short now</b> (Purchasing Queue and All Parts) shows parts that are already short this week: their balance goes negative this week or earlier. These are the ones holding up builds today. A red <b>Short now</b> tag also appears under the Goes Negative date. <b>No buyer</b> (buyer filters) shows flagged parts that have no buyer code in the MRP, so they don’t get missed.</p><p>The <b>Status</b> column stays pinned to the right edge of wide tables, so you can set a status without scrolling sideways.</p>'
   +'<h3>How the schedule is read</h3><p>Trailers in the <b>Completions</b> group, or with <b>Inspected &amp; Completed</b> set to <b>Done</b>, are done (Ship Hold is still open). Trailers in a <b>Line</b> group (and Military) are open. Trailers without a due date are left out of the trailer views (Overview, Trailers at Risk, By Week, Line Reports) until they get one; parts are still flagged from the MRP. Columns are found by their header names (Name, Due Date, Customer, Model, WIP Progress), so moving columns on the Monday board does not break anything. Only Name and Due Date are required; if either is missing, a notice says so.</p><p><b>Product lines.</b> Consignment product lines (0003, 0019, 0041, 0045, FAST, 0069) are left out by default. Your choices under <b>Advanced: individual product line control</b> on the start screen are kept every time you load an MRP or select Recalculate.</p><p><b>Clearing statuses.</b> Open <b>Data &amp; Settings</b> and select <b>Clear all statuses…</b>. When signed in, only an admin can do this, because it clears them for the whole team.</p>'
@@ -5409,9 +5460,10 @@ function leadCutoff(){ const d=new Date(TODAY_STR); d.setDate(d.getDate()+leadWe
 function partWhen(d){ if(d.short_now) return 'shortnow'; return (d.first_negative_week && String(d.first_negative_week)<=leadCutoff())?'leadtime':'later'; }
 
 const URG_CARDS=[
-  {k:'shortnow', grp:'When short', label:'⏱ Short now', sub:'Already short this week — holding up builds', c:'var(--critical)'},
-  {k:'leadtime', grp:'When short', label:'Within lead time', sub:()=>`Goes short in the next ${leadWeeks} weeks`, c:'var(--high)'},
-  {k:'later', grp:'When short', label:'Later', sub:()=>`Goes short after ${leadWeeks} weeks`, c:'var(--low)'},
+  // 2.35: the timing cards say when, in weeks (the number follows the Steel lead setting)
+  {k:'shortnow', grp:'When it goes short', label:'⏱ Short now', sub:'Already short this week — holding up builds', c:'var(--critical)'},
+  {k:'leadtime', grp:'When it goes short', label:()=>`In the next ${leadWeeks} weeks`, sub:()=>`Goes short within the steel lead time (${leadWeeks} wk)`, c:'var(--high)'},
+  {k:'later', grp:'When it goes short', label:()=>`After ${leadWeeks} weeks`, sub:()=>`Goes short more than ${leadWeeks} weeks out`, c:'var(--low)'},
   {k:'nopo', grp:'What to do', label:'Order more', sub:'No PO, or its POs are too small', c:'var(--accent)'},
   {k:'haspo', grp:'What to do', label:'▲ Expedite', sub:'PO arrives after it goes short — call supplier', c:'var(--expedite)'},
 ];
@@ -5424,9 +5476,9 @@ function renderUrgCards(){
   URG_CARDS.forEach(c=>{
     const n=cnt(c.k); if(!n) return;   // hide empty cards
     if(c.grp!==grp){ html+=`<div class="urg-grp">${c.grp}</div>`; grp=c.grp; }
-    const sub=typeof c.sub==='function'?c.sub():c.sub;
+    const sub=typeof c.sub==='function'?c.sub():c.sub, label=typeof c.label==='function'?c.label():c.label;
     html+=`<div class="stat-card urg-card${urgFilter===c.k?' sc-active':''}" data-urg="${c.k}" style="--card-c:${c.c}" onclick="switchTab('parts');setUrgFilter('${c.k}')" title="Show these parts in All Parts">
-      <div class="stat-label" style="color:${c.c}">${c.label}</div><div class="stat-number" style="color:${c.c}">${n.toLocaleString()}</div>
+      <div class="stat-label" style="color:${c.c}">${label}</div><div class="stat-number" style="color:${c.c}">${n.toLocaleString()}</div>
       <div class="stat-sub">${sub}<br><span class="urg-pct">${total?(n/total*100).toFixed(0):0}% of ${total.toLocaleString()} flagged parts</span></div></div>`;
   });
   row.classList.add('urg-row'); row.style.gridTemplateColumns=''; row.innerHTML=html;
