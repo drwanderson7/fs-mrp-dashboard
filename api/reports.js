@@ -3,7 +3,7 @@
 // An admin turns this on (or off) in Data & Settings. Emails are sent through Resend.
 import crypto from 'node:crypto';
 process.env.TZ = 'America/Chicago';   // report dates and times in Central time
-import { handle, json, body, httpError, requireUser, getJSON, putJSON, store } from './_lib.js';
+import { handle, json, body, httpError, requireUser, getJSON, putJSON, updateJSON, store } from './_lib.js';
 import { makeEngine } from './_engine.js';
 import { buildActionEmail } from './_mail.js';
 
@@ -11,10 +11,11 @@ const SETTINGS = 'reports/settings.json';
 const KEYFILE = 'reports/key.json';
 const STATUS = 'reports/status.json';
 const HISTORY = 'reports/history.json';   // 2.27: daily numbers for the Trends tab, sealed with the team key
+const CLAIM = 'reports/claim.json';       // 2.40: stops two sends at once (e.g. both files published together)
 const HISTORY_KEEP = 800;                 // about 3 years of weekdays
 const TREND_WEEKS = 4;                    // trailers due in the next 4 weeks + overdue, the same as Overview
 const DEFAULTS = {
-  enabled: false, recipients: [], testTo: '', lines: [],
+  enabled: false, recipients: [], team: [], autoSend: true, testTo: '', lines: [],
   daily: { on: true, weeks: 4, urgentOnly: true }, weekly: { on: true, day: 1, weeks: 8 },
   leadWeeks: 8, arrivalBuffer: 2, excluded: ['0003', '0019', '0041', '0045', 'FAST', '0069'], dateMode: 'schedule',
   pdf: true, site: '', onlyIfNew: false,
@@ -68,10 +69,13 @@ function cleanSettings(s) {
   const list = (a) => [...new Set((Array.isArray(a) ? a : String(a || '').split(/[\s,;]+/)).map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
   const rec = list(s.recipients);
   const bad = rec.filter((e) => !okEmail(e)); if (bad.length) throw httpError(400, 'These email addresses look wrong: ' + bad.join(', '));
+  const team = list(s.team);
+  const badT = team.filter((e) => !okEmail(e)); if (badT.length) throw httpError(400, 'These addresses in the team list look wrong: ' + badT.join(', '));
+  if (team.length > 50) throw httpError(400, 'Up to 50 people on the team list.');
   if (rec.length > 50) throw httpError(400, 'Up to 50 email addresses.');
   if (s.testTo && !okEmail(String(s.testTo).trim())) throw httpError(400, 'Your test email address looks wrong.');
   return {
-    enabled: !!s.enabled, recipients: rec, testTo: String(s.testTo || '').trim().toLowerCase(),
+    enabled: !!s.enabled, recipients: rec, team, autoSend: s.autoSend !== false, testTo: String(s.testTo || '').trim().toLowerCase(),
     lines: (Array.isArray(s.lines) ? s.lines : []).map(String).slice(0, 30),
     daily: { on: !!s.daily?.on, weeks: n(s.daily?.weeks, 1, 26, 4), urgentOnly: s.daily?.urgentOnly !== false },
     weekly: { on: !!s.weekly?.on, day: n(s.weekly?.day, 1, 5, 1), weeks: n(s.weekly?.weeks, 0, 26, 8) },
@@ -81,6 +85,9 @@ function cleanSettings(s) {
     site: /^https:\/\/[^\s"<>]+$/.test(String(s.site || '')) ? String(s.site) : '', onlyIfNew: !!s.onlyIfNew,
   };
 }
+// 2.40: who the report is for. With the Outlook relay, Resend emails the admin and the flow re-sends to the team list.
+const people = (s) => (s.team && s.team.length ? s.team : s.recipients);
+const centralDate = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(ms));
 function centralNow() {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
     .formatToParts(new Date()).map((x) => [x.type, x.value]));
@@ -88,11 +95,11 @@ function centralNow() {
 }
 
 // Open the published team files and run the dashboard's numbers on them (done once per run)
-async function loadTeam(s, today) {
+async function loadTeam(s, today, manifest) {
   const { data: k } = await getJSON(KEYFILE, true);
   if (!k || !k.locked) throw new Error('Scheduled emails are not turned on yet: an admin needs to select “Turn on” in Data & Settings.');
   const teamKey = unlock(k.locked);
-  const { data: m } = await getJSON('data/manifest.json', true);
+  const m = manifest || (await getJSON('data/manifest.json', true)).data;
   if (!m || !m.mrp || !m.sched) throw new Error('Publish both an MRP and a schedule to the team first.');
   const [mrpBuf, schedBuf] = await Promise.all([readTeamFile(teamKey, m.mrp, 'mrp'), readTeamFile(teamKey, m.sched, 'sched')]);
   const eng = makeEngine(today, s);
@@ -148,9 +155,10 @@ export async function buildReport(kind, s, opts = {}) {
   const lines = reportLines(eng, s);
   if (!lines.length) throw new Error('None of the chosen lines are on the schedule.');
   const weeks = kind === 'weekly' ? s.weekly.weeks : s.daily.weeks;
-  const ageDays = (t) => Math.floor((Date.now() - t) / 86400000);
-  const stale = [m.mrp.publishedAt && ageDays(m.mrp.publishedAt) >= 3 ? `The MRP was published ${ageDays(m.mrp.publishedAt)} days ago` : '',
-    m.sched.publishedAt && ageDays(m.sched.publishedAt) >= 3 ? `the schedule ${ageDays(m.sched.publishedAt)} days ago` : ''].filter(Boolean).join('; ');
+  // 2.40: say so at the top when either file wasn't published today
+  const old = [['MRP', m.mrp], ['schedule', m.sched]].filter(([, e]) => e.publishedAt && centralDate(e.publishedAt) !== today);
+  const when = (e) => new Date(e.publishedAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+  const stale = old.length ? `No new ${old.map(([n]) => n).join(' or ')} has been published today. This report uses ${old.map(([n, e]) => `the ${n} from ${when(e)}`).join(' and ')}, so some numbers may be out of date.` : '';
   let pdf = null, pdfError = '';
   if (s.pdf && !opts.noPdf) {
     try {
@@ -161,27 +169,53 @@ export async function buildReport(kind, s, opts = {}) {
   }
   const pub = (e) => `${e.name} (published ${new Date(e.publishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' })})`;
   const info = { kind, weeks, urgentOnly: kind === 'daily' && s.daily.urgentOnly, mrp: pub(m.mrp), sched: pub(m.sched), site: s.site,
-    stale: stale ? stale.charAt(0).toUpperCase() + stale.slice(1) + '. The numbers below may be out of date.' : '', pdf: !!pdf, pdfError,
+    stale, pdf: !!pdf, pdfError,
     settingsLine: `Steel lead ${s.leadWeeks} wk · arrive ${s.arrivalBuffer} wk early · shortages dated by ${s.dateMode === 'schedule' ? 'the schedule' : 'Sage'} · excluded lines: ${s.excluded.join(', ') || 'none'}.` };
   // 2.39: the action email. Compared with the last saved day before today that has the email's lists.
   const ed = t.ed && t.ed.weeks === s.daily.weeks ? t.ed : emailData(eng, lines, s.daily.weeks);
   info.mrpName = m.mrp.name;
   const days = opts.history || await readHistory(t.teamKey);
-  const prev = days.filter((d) => d.date < today && d.email && d.email.keys).slice(-1)[0] || null;
-  const { html, subject } = buildActionEmail(ed, prev, days, info);
-  return { html, subject, pdf, pdfError, today, manifest: m, lines };
+  const prev = opts.prev !== undefined ? opts.prev : (days.filter((d) => d.date < today && d.email && d.email.keys).slice(-1)[0] || null);
+  let { html, subject } = buildActionEmail(ed, prev, days, info);
+  if (opts.prefix) subject = opts.prefix + subject;
+  return { html, subject, pdf, pdfError, today, manifest: m, lines, stale: !!stale };
 }
 
-async function sendEmail(to, rep, kind) {
+// replyTo: the Outlook flow uses the email's Reply To as its To, so the team list is edited only in the dashboard
+async function sendEmail(to, rep, kind, replyTo) {
   const keyR = process.env.RESEND_API_KEY;
   if (!keyR) throw new Error('RESEND_API_KEY is not set in Vercel (Settings → Environment Variables).');
   const from = process.env.REPORT_FROM || 'MRP Dashboard <onboarding@resend.dev>';
   const payload = { from, to, subject: rep.subject, html: rep.html };
+  if (replyTo && replyTo.length) payload.reply_to = replyTo;
   if (rep.pdf) payload.attachments = [{ filename: `${kind === 'weekly' ? 'Weekly' : 'Daily'}_Line_Report_${rep.today}.pdf`, content: rep.pdf.toString('base64') }];
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + keyR, 'content-type': 'application/json' }, body: JSON.stringify(payload) });
   const out = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('Resend: ' + (out.message || out.error || r.status) + (/resend\.dev/.test(from) ? ' (Until your domain is set up in Resend, emails can only go to the address you signed up to Resend with.)' : ''));
   return out.id;
+}
+async function claim(sig) {   // true for the first caller; a second one within 3 minutes gets false
+  let won = false;
+  await updateJSON(CLAIM, (c) => { won = !(c && c.sig === sig && Date.now() - c.at < 180000); return won ? { sig, at: Date.now() } : undefined; });
+  return won;
+}
+const unclaim = () => putJSON(CLAIM, { sig: '', at: 0 }).catch(() => {});
+// 2.39/2.40: build from the published files and send now. first = the day's normal report; otherwise it's an "Update ·"
+async function sendCurrent(s, now, { first, manifest, me, auto }) {
+  const t = await loadTeam(s, now.iso, manifest);
+  // an update compares with the last report people saw: today's if it used other files, otherwise the last weekday's
+  const before = await readHistory(t.teamKey);
+  const same = (d) => d.mrp && d.sched && d.mrp.id === t.m.mrp.id && d.sched.id === t.m.sched.id;
+  const todays = first ? null : before.find((d) => d.date === now.iso && d.email && d.email.keys && !same(d));
+  const prev = todays || before.filter((d) => d.date < now.iso && d.email && d.email.keys).slice(-1)[0] || null;
+  let history = 'recorded';
+  try { await recordHistory(t, s); } catch (e) { console.error('history failed', e); history = 'failed: ' + (e.message || e); await historyFailed(e); }
+  const kind = s.weekly.on && now.dow === s.weekly.day ? 'weekly' : 'daily';
+  const rep = await buildReport(kind, s, { loaded: t, prev, prefix: first ? '' : 'Update · ' });
+  const id = await sendEmail(s.recipients, rep, kind, people(s));
+  await saveStatus({ ok: true, at: Date.now(), date: now.iso, kind, manual: !auto, by: me && (me.name || me.id) || '', to: people(s).length, id, pdf: !!rep.pdf, pdfError: rep.pdfError, stale: rep.stale,
+    mrpId: rep.manifest.mrp.id, schedId: rep.manifest.sched.id, subject: rep.subject });
+  return { id, rep, prev, todays, history };
 }
 async function saveStatus(st) { try { await putJSON(STATUS, st); } catch (e) { console.warn('status not saved', e); } }
 
@@ -207,17 +241,18 @@ export const GET = handle(async (request, url) => {
     if (!s.recipients.length) return json({ skipped: 'no recipients', history });
     const { data: last } = await getJSON(STATUS, true);
     if (last && last.date === now.iso && last.ok && !url.searchParams.get('force')) return json({ skipped: 'already sent today', history });
+    if (!(await claim(now.iso))) return json({ skipped: 'already sending', history });
     try {
       if (s.onlyIfNew && last && last.ok) {
         const { data: m } = await getJSON('data/manifest.json', true);
         if (m && m.mrp && m.sched && m.mrp.id === last.mrpId && m.sched.id === last.schedId) { await saveStatus({ ...last, checkedAt: Date.now(), note: 'No new files; nothing sent.' }); return json({ skipped: 'no new files', history }); }
       }
       const rep = await buildReport(kind, s, loaded && !loaded.used ? { loaded } : {});
-      const id = await sendEmail(s.recipients, rep, kind);
-      await saveStatus({ ok: true, at: Date.now(), date: now.iso, kind, to: s.recipients.length, id, pdf: !!rep.pdf, pdfError: rep.pdfError, mrpId: rep.manifest.mrp.id, schedId: rep.manifest.sched.id, subject: rep.subject });
+      const id = await sendEmail(s.recipients, rep, kind, people(s));
+      await saveStatus({ ok: true, at: Date.now(), date: now.iso, kind, stale: rep.stale, to: people(s).length, id, pdf: !!rep.pdf, pdfError: rep.pdfError, mrpId: rep.manifest.mrp.id, schedId: rep.manifest.sched.id, subject: rep.subject });
       return json({ sent: true, kind, history });
     } catch (e) {
-      console.error('scheduled report failed', e);
+      console.error('scheduled report failed', e); await unclaim();
       await saveStatus({ ok: false, at: Date.now(), date: now.iso, kind, error: String(e.message || e) });
       throw e;
     }
@@ -244,12 +279,50 @@ export const GET = handle(async (request, url) => {
 
 export const POST = handle(async (request, url) => {
   const op = url.searchParams.get('op');
-  const { me } = await requireUser(request, 'admin');
+  const { me } = await requireUser(request, op === 'published' ? 'publisher' : 'admin');
   const b = await body(request);
+  if (op === 'published') {   // 2.40: someone just published a file; send the day's email once both are in
+    const s = await loadSettings(), now = centralNow();
+    if (!s.enabled || !s.autoSend || !s.recipients.length || now.dow === 0 || now.dow === 6) return json({ skipped: 'off' });
+    if (!(s.weekly.on && now.dow === s.weekly.day) && !s.daily.on) return json({ skipped: 'nothing scheduled today' });
+    const { data: k } = await getJSON(KEYFILE, true);
+    if (!k || !k.locked) return json({ skipped: 'no key' });
+    // right after a save, storage can still return the previous list of files: wait until it shows the ones just published
+    let m = null;
+    for (const w of [0, 500, 1000, 2000, 3000, 4000]) {
+      if (w) await new Promise((r) => setTimeout(r, w));
+      m = (await getJSON('data/manifest.json', true)).data || {};
+      if ((!b.mrp || (m.mrp && m.mrp.id === b.mrp)) && (!b.sched || (m.sched && m.sched.id === b.sched))) break;
+    }
+    const fresh = (e) => !!(e && e.publishedAt && centralDate(e.publishedAt) === now.iso);
+    if (!fresh(m.mrp) || !fresh(m.sched)) return json({ waiting: !fresh(m.mrp) ? 'MRP' : 'schedule' });
+    const { data: last } = await getJSON(STATUS, true);
+    const sentToday = !!(last && last.ok && last.date === now.iso);
+    if (sentToday && !last.stale) return json({ already: true });   // sent with today's files: an admin is offered the update instead
+    if (!(await claim(sentToday ? now.iso + ' update' : now.iso))) return json({ busy: true });
+    try {
+      const r = await sendCurrent(s, now, { first: !sentToday, manifest: m, me, auto: true });
+      return json({ sent: true, to: people(s).length, pdfError: r.rep.pdfError, subject: r.rep.subject });
+    } catch (e) {
+      console.error('send after publishing failed', e); await unclaim();
+      if (!sentToday) await saveStatus({ ok: false, at: Date.now(), date: now.iso, kind: 'daily', error: String(e.message || e) });
+      throw httpError(400, e.message || String(e));
+    }
+  }
   if (op === 'settings') {
     const s = cleanSettings({ ...(await loadSettings()), ...b.settings });
     await putJSON(SETTINGS, s);
+    if (!(await getJSON(CLAIM, true)).data) await putJSON(CLAIM, { sig: '', at: 0 });   // must exist so two sends at once can be told apart
     return json({ settings: s });
+  }
+  if (op === 'update') {   // 2.39: send an update to everyone now, e.g. right after publishing a new MRP or schedule
+    const s = await loadSettings();
+    if (!s.recipients.length) throw httpError(400, 'Add at least one email address in Data & Settings → Scheduled emails first.');
+    const now = centralNow();
+    const { data: k } = await getJSON(KEYFILE, true);
+    if (!k || !k.locked) throw httpError(409, 'Scheduled emails are not turned on yet: an admin needs to select “Turn on” in Data & Settings.');
+    let r; try { r = await sendCurrent(s, now, { first: false, me }); } catch (e) { if (e.status) throw e; throw httpError(400, e.message); }
+    return json({ sent: true, to: people(s), id: r.id, pdf: !!r.rep.pdf, pdfError: r.rep.pdfError, subject: r.rep.subject, comparedWith: r.prev ? r.prev.date + (r.todays ? ' (earlier today)' : '') : '', history: r.history });
   }
   if (op === 'key') {   // turn the server's copy of the team key on or off
     if (b.remove) {
@@ -275,8 +348,8 @@ export const POST = handle(async (request, url) => {
     const kind = b.kind === 'weekly' ? 'weekly' : 'daily';
     const to = b.toList ? s.recipients : [s.testTo].filter(Boolean);
     if (!to.length) throw httpError(400, b.toList ? 'Add at least one email address first.' : 'Add your email address for tests first.');
-    let rep, id;   // test emails start with "TEST ·" so the Outlook relay flow can skip them
-    try { rep = await buildReport(kind, s); if (!b.toList) rep.subject = 'TEST · ' + rep.subject; id = await sendEmail(to, rep, kind); } catch (e) { if (e.status) throw e; throw httpError(400, e.message); }
+    let rep, id;   // a test's Reply To is only the tester, so the Outlook flow can never pass a test on to the team
+    try { rep = await buildReport(kind, s); if (!b.toList) rep.subject = 'TEST · ' + rep.subject; id = await sendEmail(to, rep, kind, b.toList ? people(s) : to); } catch (e) { if (e.status) throw e; throw httpError(400, e.message); }
     return json({ sent: true, to, id, pdf: !!rep.pdf, pdfError: rep.pdfError, subject: rep.subject });
   }
   throw httpError(404, 'Unknown request');

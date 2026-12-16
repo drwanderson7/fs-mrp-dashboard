@@ -717,6 +717,7 @@ td{line-height:1.4}
 .pu-vend{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pu-tbl .nw{white-space:nowrap}
 .pu-tbl .cchip{margin-bottom:2px}
+.pu-tbl th:first-child,.pu-tbl td:first-child{width:158px;min-width:158px;max-width:none}
 .pu-short{color:#DC2626;background:#FFFFFF;border-color:#FCA5A5}
 .pu-edge{color:#1A1A2E;background:#F0F1F3;border-color:#E2E4E8}
 .pu-opt{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
@@ -862,6 +863,7 @@ table:has(#table-body) td:last-child .status-select, table:has(#late-po-body) td
 .fw-x{background:none;border:none;color:#CA8A04;cursor:pointer;font-size:14px;padding:0 2px}
 .ss-sub{color:var(--muted2);font-weight:400}
 
+/* 2.40 (12/16): Push Out hides parts that are also short (puLive, puShort; checkbox shows them; Supplier Sheets and the weekly email match); daily email is one screen, goes out by itself once both files are published that day (erAfterPublish, reports op=published), team list for the Outlook relay (Reply-To). */
 /* 2.39 (12/15): new daily/weekly email (emailData): headline with change since the last report, what changed, Order now / Pull in / One part from clear, by line; weekly adds 4-week trend, suppliers to call, push out. #tab= links open a tab. */
 /* 2.38 (12/15): summary tiles on Trailers at Risk (due filter / Top Parts), Expedite (sorts) and Build Blockers (filters / rank) are clickable like Supplier Sheets (kTile, kNote); Not at risk is information only. */
 /* 2.37 (12/15): Supplier Sheets filtering: clickable section tiles, All / Order / Pull in / Push out switch over the supplier list, clickable count chips. */
@@ -2751,13 +2753,14 @@ function setupDashboard(){
   let n=0; Object.keys(statusStore).forEach(code=>{ if(statusStore[code] && statusStore[code]!=='none' && !statusSnapFor(code)){ const d=allData.find(x=>x.ItemCode===code); if(d){ statusMeta[code]={at:Date.now(), snap:statusSnap(d)}; n++; } } });
   if(n) saveStatusMeta();
   try{ renderUrgCards(); updateStatusBanner(); renderFileWarn(); }catch(e){}
+  try{ puRefresh(); }catch(e){}   // 2.40: the count needs the finished parts list
   setTimeout(()=>chgRun(), 400);   // What Changed
 }
 
 // ═══════════════════════════════════════════════════════
 //  TAB SWITCHING
 // ═══════════════════════════════════════════════════════
-const TAB_TITLES={overview:['Overview','Purchasing priorities and production exposure'],actions:['Purchasing Queue','Order, expedite and track follow-up'],parts:['All Flagged Parts','Search, filter and investigate'],schedule:['Trailers at Risk','Trailers that will be short of parts, and the parts blocking them'],'late-po':['Expedite','Open POs that arrive after the part goes short — call to pull them in'],changes:['What Changed','Changes inside lead time since an earlier MRP'],blockers:['Build Blockers','The short parts holding up the most trailers, and trailers one or two parts from buildable'],suppliers:['Supplier Sheets','Everything to do with one supplier on one page: order, pull in, push out'],whereused:['Where Used','Which upcoming trailers have a part on their bill of materials in Sage'],trends:['Trends','Parts short now and trailers at risk over time, recorded every weekday morning'],pushout:['Push Out / Cancel','Open POs arriving before they’re needed, or not needed at all'],mismatch:['Sage vs Schedule','Trailers where Sage’s parts dates and the production schedule disagree']};
+const TAB_TITLES={overview:['Overview','Purchasing priorities and production exposure'],actions:['Purchasing Queue','Order, expedite and track follow-up'],parts:['All Flagged Parts','Search, filter and investigate'],schedule:['Trailers at Risk','Trailers that will be short of parts, and the parts blocking them'],'late-po':['Expedite','Open POs that arrive after the part goes short — call to pull them in'],changes:['What Changed','Changes inside lead time since an earlier MRP'],blockers:['Build Blockers','The short parts holding up the most trailers, and trailers one or two parts from buildable'],suppliers:['Supplier Sheets','Everything to do with one supplier on one page: order, pull in, push out'],whereused:['Where Used','Which upcoming trailers have a part on their bill of materials in Sage'],trends:['Trends','Parts short now and trailers at risk over time, recorded every weekday'],pushout:['Push Out / Cancel','Open POs arriving before they’re needed, or not needed at all'],mismatch:['Sage vs Schedule','Trailers where Sage’s parts dates and the production schedule disagree']};
 // ═══════════════════════════════════════════════════════
 //  2.25 PUSH OUT / CANCEL: open POs that arrive before they are needed, or are not needed at all
 // ═══════════════════════════════════════════════════════
@@ -2774,7 +2777,28 @@ const PU_ACTIONS=[
 ];
 const PU_MIN_KEY='mrp_pu_minwk_v1';
 let puMinWeeks=(()=>{ try{ const v=parseInt(localStorage.getItem(PU_MIN_KEY)); return v>0?v:4; }catch(e){ return 4; } })();
-let puState={act:'', buyer:'', vendor:'', q:'', soon:'', hideEdge:false, sort:'arrive', dir:1};
+let puState={act:'', buyer:'', vendor:'', q:'', soon:'', hideEdge:false, showShort:false, sort:'arrive', dir:1};
+// 2.40: a part that also goes short later needs more supply, not less, so delaying one of its deliveries isn't real push-out work.
+// puLive() leaves the Push out action off those parts (Cancel / Reduce stay) unless showShort is on. Counts match what is listed.
+function puShort(){ const a=allData||[]; if(puShort.a!==a){ puShort.a=a; puShort.m=new Map(a.map(d=>[String(d.ItemCode),d])); } return puShort.m; }
+function puLive(showShort){
+  const pu=window.__pu; if(!pu) return {rows:[], counts:{}, hidden:0};
+  const c=puLive.c; if(c && c.pu===pu && c.a===allData && c.s===!!showShort) return c.v;
+  const S=puShort(); let hidden=0; const rows=[];
+  pu.rows.forEach(r=>{
+    if(!r.acts.includes('push') || !S.has(String(r.code))){ rows.push(r); return; }
+    hidden++;
+    if(showShort){ rows.push(r); return; }
+    const acts=r.acts.filter(k=>k!=='push'); if(acts.length) rows.push({...r, acts, act:acts[0], newDate:''});
+  });
+  const counts={}; PU_ACTIONS.forEach(a=>{ const rs=rows.filter(r=>r.acts.includes(a.k)); counts[a.k]={n:rs.length, qty:rs.reduce((t,r)=>t+(a.k==='push'?r.qty:r.unused),0)}; });
+  const v={rows, counts, hidden}; puLive.c={pu, a:allData, s:!!showShort, v}; return v;
+}
+function puShortTag(code){
+  const d=puShort().get(String(code)); if(!d) return '';
+  const q=Math.ceil(-(d.min_available||0));
+  return ` <span class="cchip pu-short" title="With everything on order, this part still goes short in the week of ${lrEsc(d.first_negative_week||'')}, and is ${q.toLocaleString()} short at its lowest point in this MRP. Order more before delaying or cutting anything.">Short ${q.toLocaleString()} from ${trD(d.first_negative_week)}</span>`;
+}
 window.__mrpExcess=null;
 function puSerialIso(v){
   if(v==null||v==='') return '';
@@ -2848,7 +2872,7 @@ function puBuild(raw){
   return {rows, counts, hEnd:mmIso(hEnd), first:mmIso(wk[0])};
 }
 function puRefresh(){
-  const b=document.getElementById('pushout-badge'); if(b) b.textContent=window.__pu?window.__pu.rows.length.toLocaleString():0;
+  const b=document.getElementById('pushout-badge'); if(b) b.textContent=window.__pu?puLive(false).rows.length.toLocaleString():0;
   if(document.getElementById('view-pushout')?.style.display==='block') puRender();
 }
 function puSetSort(k){ if(puState.sort===k) puState.dir*=-1; else { puState.sort=k; puState.dir=(k==='wkEarly'||k==='unused'||k==='qty')?-1:1; } puRender(); }
@@ -2856,7 +2880,7 @@ function puFiltered(){
   const pu=window.__pu; if(!pu) return [];
   const q=puState.q.trim().toLowerCase();
   const soon=puState.soon?mmIso(new Date(TODAY_STR+'T00:00:00Z').getTime()+parseInt(puState.soon)*MM_WEEK):'';
-  let rows=pu.rows.filter(r=>(!puState.act||r.acts.includes(puState.act))
+  let rows=puLive(puState.showShort).rows.filter(r=>(!puState.act||r.acts.includes(puState.act))
     &&(!puState.buyer||(puState.buyer==='__none'?!r.buyer:r.buyer===puState.buyer))
     &&(!puState.vendor||r.vendor===puState.vendor)&&(!activeSupplier||r.vendor===activeSupplier)
     &&(!soon||r.arrive<=soon)&&(!puState.hideEdge||!r.edge)
@@ -2896,18 +2920,19 @@ function puRender(){
   const root=document.getElementById('pu-root'); if(!root) return;
   const pu=window.__pu;
   if(!pu){ root.innerHTML=`<div class="empty-state" style="padding:40px"><div style="font-size:28px">📦</div><p>Load an MRP to see POs that can be pushed out or cancelled.</p></div>`; return; }
+  const live=puLive(puState.showShort);
+  const bd=document.getElementById('pushout-badge'); if(bd) bd.textContent=puLive(false).rows.length.toLocaleString();
   const cards=PU_ACTIONS.map(a=>`<button class="chg-card ${a.c}${puState.act===a.k?' active':''}" onclick="puState.act=puState.act==='${a.k}'?'':'${a.k}';puRender()" title="${lrEsc(a.sub)}">
-    <span class="chg-card-l">${a.label}</span><span class="chg-card-n">${pu.counts[a.k].n.toLocaleString()}</span>
-    <span class="chg-card-s">${a.k==='push'?'PO lines arriving '+puMinWeeks+'+ weeks before needed':Math.round(pu.counts[a.k].qty).toLocaleString()+' units not needed before '+mmShort(pu.hEnd)}</span></button>`).join('');
+    <span class="chg-card-l">${a.label}</span><span class="chg-card-n">${live.counts[a.k].n.toLocaleString()}</span>
+    <span class="chg-card-s">${a.k==='push'?'PO lines arriving '+puMinWeeks+'+ weeks before needed'+(puState.showShort?', including '+live.hidden.toLocaleString()+' also short':''):Math.round(live.counts[a.k].qty).toLocaleString()+' units not needed before '+mmShort(pu.hEnd)}</span></button>`).join('');
   const buyers=[...new Set(pu.rows.map(r=>r.buyer).filter(Boolean))].sort();
   const vendors=[...new Set(pu.rows.map(r=>r.vendor).filter(Boolean))].sort();
   const rows=puFiltered(), lim=500;
   const arrow=k=>puState.sort===k?(puState.dir>0?' ▲':' ▼'):'';
   const th=(k,l,cls='',tip='')=>`<th class="${cls}" onclick="puSetSort('${k}')" style="cursor:pointer"${tip?` title="${lrEsc(tip)}"`:''}>${l}${arrow(k)}</th>`;
-  const shortSet=new Set((allData||[]).map(d=>d.ItemCode));
   const body=rows.slice(0,lim).map(r=>{ const st=statusStore[r.key]||'none';
     return `<tr onclick="puPart('${lrEsc(r.code)}')" style="cursor:pointer">
-    <td>${puActChips(r)}${shortSet.has(r.code)?' <span class="cchip pu-short" title="This part also goes short in this MRP. Check part details before cutting its supply.">Also short</span>':''}</td>
+    <td>${puActChips(r)}${puShortTag(r.code)}</td>
     <td><b style="color:var(--accent)">${lrEsc(r.code)}</b><div class="pu-desc" title="${lrEsc(r.desc)}">${lrEsc(r.desc)}</div></td>
     <td><div class="pu-vend" title="${lrEsc(r.vendor)}">${lrEsc(r.vendor)}</div></td><td><span class="buyer-tag">${lrEsc(r.buyer||'—')}</span></td>
     <td class="nw" onclick="event.stopPropagation()">${puPOCell(r)}</td><td class="nw">${r.past?'Past due':puD(r.arrive)}</td>
@@ -2917,7 +2942,7 @@ function puRender(){
     <td class="nw">${r.ex&&r.ex.use?puD(r.ex.use):'—'}</td>
     <td onclick="event.stopPropagation()"><select class="status-select st-${st}" onchange="puStatusChange('${lrEsc(r.key)}',this)">${statusOptions(st)}</select>${statusWhoTag(r.key)}</td></tr>`; }).join('');
   root.innerHTML=`<div class="sched-toolbar">
-      <p class="mm-desc">Open POs that bring stock in before it’s needed. Stock is used first in, first out: on hand first, then POs in the order they arrive, by the demand in this MRP (${mmShort(pu.first)} – ${mmShort(pu.hEnd)}). <b>Needed</b> = how much of the delivery is used before the MRP ends, or by later demand Sage counts in its excess (<sup>*</sup>); <b>Wks early</b> = weeks between arrival and the first unit being used. Call the supplier before it ships, then change the PO in Sage.</p>
+      <p class="mm-desc">Open POs that bring stock in before it’s needed. Stock is used first in, first out: on hand first, then POs in the order they arrive, by the demand in this MRP (${mmShort(pu.first)} – ${mmShort(pu.hEnd)}). <b>Needed</b> = how much of the delivery is used before the MRP ends, or by later demand Sage counts in its excess (<sup>*</sup>); <b>Wks early</b> = weeks between arrival and the first unit being used. Call the supplier before it ships, then change the PO in Sage. Push outs for parts that <b>also go short later</b> are left out: order more of those instead.</p>
       <div class="chg-cards" style="grid-template-columns:repeat(3,minmax(0,1fr))">${cards}</div>
       <div class="tb-row">
         <select class="ctrl-sel" onchange="puState.buyer=this.value;puRender()"><option value="">All buyers</option>${buyers.map(b=>`<option${puState.buyer===b?' selected':''}>${lrEsc(b)}</option>`).join('')}<option value="__none"${puState.buyer==='__none'?' selected':''}>No buyer</option></select>
@@ -2925,6 +2950,7 @@ function puRender(){
         <select class="ctrl-sel" onchange="puState.soon=this.value;puRender()"><option value="">Arriving any time</option>${[4,8,12].map(n=>`<option value="${n}"${puState.soon==String(n)?' selected':''}>Arriving in the next ${n} weeks</option>`).join('')}</select>
         <input type="text" class="search-box" id="pu-search" placeholder="Search part #, description, supplier, PO…" style="max-width:280px" value="${lrEsc(puState.q)}" oninput="puState.q=this.value;clearTimeout(window.__puT);window.__puT=setTimeout(()=>{puRender();const s=document.getElementById('pu-search');if(s){s.focus();s.setSelectionRange(s.value.length,s.value.length);}},250)">
         <label class="pu-opt"><input type="checkbox"${puState.hideEdge?' checked':''} onchange="puState.hideEdge=this.checked;puRender()"> Hide “Near MRP end”</label>
+        <label class="pu-opt" title="These deliveries arrive early, but the part runs short later and needs more on order, so there is usually no reason to delay them"><input type="checkbox"${puState.showShort?' checked':''} onchange="puState.showShort=this.checked;puRender()"> Show push outs that are also short (${live.hidden.toLocaleString()})</label>
         <label class="pu-opt" title="A PO line counts as Push out when its first unit isn't needed until this many weeks after it arrives">Push out if ≥ <input type="number" min="1" max="26" value="${puMinWeeks}" style="width:44px" onchange="puSetMin(this.value)"> wks early</label>
         <span class="result-ct">${rows.length.toLocaleString()} PO line${rows.length===1?'':'s'}${activeSupplier?' · '+lrEsc(activeSupplier):''}${rows.length>lim?` · showing the first ${lim} (narrow it down or export)`:''}</span>
         <div class="tb-right"><button class="export-btn" onclick="puExport()">⬇ Export Excel</button></div></div>
@@ -2945,7 +2971,7 @@ function puPart(code){
   const d=(allData||[]).find(x=>x.ItemCode===code), ex=rs[0]&&rs[0].ex;
   const wk=wrows.filter(r=>toNum(r[c.inc])>0||toNum(r[c.alloc])>0).map(r=>`<tr><td>${mmShort(mmIso(mrpWeekMs(r[c.week])))}</td><td class="num">${toNum(r[c.alloc])?puNum(toNum(r[c.alloc])):''}</td><td class="num">${toNum(r[c.inc])?puNum(toNum(r[c.inc])):''}</td><td>${cPO>=0?lrEsc(r[cPO]||''):''}</td><td class="num${toNum(r[c.avail])<0?' neg':''}">${puNum(toNum(r[c.avail]))}</td></tr>`).join('');
   v2Panel(code+' | Push out / cancel', `<p class="pn-desc">${lrEsc(rs[0]?rs[0].desc:'')} · ${lrEsc(rs[0]?rs[0].vendor:'')} · Buyer ${lrEsc(rs[0]&&rs[0].buyer||'none')}</p>
-    ${d?`<p><span class="cchip c-red">Also flagged short</span> This part goes short ${lrEsc(d.first_negative_week||'')}. Don’t cut supply before fixing that. <a href="#" onclick="event.preventDefault();v2Part('${lrEsc(code)}')">Open part details</a></p>`:''}
+    ${d?`<p><span class="cchip c-red">Runs short later</span> With everything on order, this part goes short the week of ${mmShort(d.first_negative_week)} (${Math.ceil(-(d.min_available||0)).toLocaleString()} short at its lowest). A delivery can still arrive early, before that shortage. Order more first; don’t delay or cut supply. <a href="#" onclick="event.preventDefault();v2Part('${lrEsc(code)}')">Open part details</a></p>`:''}
     <div class="v2-kv pn-kv"><div><small>On hand</small><b>${puNum(toNum(r0[c.qoh]))}</b></div><div><small>Past-due POs</small><b>${puNum(c.ppo>=0?toNum(r0[c.ppo]):0)}</b></div>
     <div><small>Past-due demand</small><b>${puNum(c.pso>=0?toNum(r0[c.pso]):0)}</b></div><div><small>Sage excess</small><b>${ex&&ex.ex!=null?puNum(ex.ex):'—'}</b></div>
     <div><small>Last received</small><b>${ex&&ex.rec?mmShort(ex.rec):'—'}</b></div><div><small>Last used</small><b>${ex&&ex.use?mmShort(ex.use):'—'}</b></div></div>
@@ -2956,9 +2982,9 @@ function puPart(code){
 }
 function puExport(){
   const rows=puFiltered(), m={}; PU_ACTIONS.forEach(a=>{ m[a.k]=a.label; });
-  const hdr=['Action','Part #','Description','Product line','Supplier','Buyer','PO','Arrives (week of)','PO qty','Needed','Not needed','Not used before MRP end','First needed (week of)','Weeks early','Suggested qty','Suggested arrival (week of)','Near MRP end','Sage excess','Last received','Last used','Status'];
+  const hdr=['Action','Part #','Description','Product line','Supplier','Buyer','PO','Arrives (week of)','PO qty','Needed','Not needed','Not used before MRP end','First needed (week of)','Weeks early','Suggested qty','Suggested arrival (week of)','Near MRP end','Short qty','Short from (week of)','Sage excess','Last received','Last used','Status'];
   downloadXLSX([{name:'Push Out - Cancel', rows:[hdr, ...rows.map(r=>[r.acts.map(k=>m[k]).join(' + '), r.code, r.desc, r.pl, r.vendor, r.buyer, r.past?'Past-due PO':r.po, r.past?'Past due':r.arrive, r.qty, r.used, r.unused, r.hUnused, r.first||'Not before MRP end', r.wkEarly==null?'':r.wkEarly,
-    r.newQty==null?'':r.newQty, r.newDate||'', r.edge?'Yes':'', r.ex&&r.ex.ex!=null?r.ex.ex:'', r.ex?r.ex.rec:'', r.ex?r.ex.use:'', STATUS_LABELS[statusStore[r.key]||'none']||''])]}], 'Push_Out_Cancel.xlsx');
+    r.newQty==null?'':r.newQty, r.newDate||'', r.edge?'Yes':'', ...(d=>d?[Math.ceil(-(d.min_available||0)), d.first_negative_week||'']:['',''])(puShort().get(String(r.code))), r.ex&&r.ex.ex!=null?r.ex.ex:'', r.ex?r.ex.rec:'', r.ex?r.ex.use:'', STATUS_LABELS[statusStore[r.key]||'none']||''])]}], 'Push_Out_Cancel.xlsx');
 }
 
 // ═══════════════════════════════════════════════════════
@@ -3018,11 +3044,12 @@ function emailData(lines, weeks){
     return {line:s.line, open:s.ts.length, risk:r.length, overdue:s.overdueRisk, one:r.filter(t=>(t.at_risk_parts||[]).length===1).length,
       next:r.find(t=>t.due_date>=today)?.due_date||'', top:top?{code:top[0], n:top[1], desc:(P[top[0]]||{}).ItemCodeDesc||''}:null}; });
   const shortNow=parts.filter(d=>d.short_now);
-  const pu=window.__pu&&window.__pu.rows||[];
+  const pu=puLive(false).rows;   // 2.40: without push outs for parts that are also short
   const puSum={lines:pu.length, cancel:pu.filter(r=>(r.acts||[]).includes('cancel')).length, reduce:pu.filter(r=>(r.acts||[]).includes('reduce')).length, push:pu.filter(r=>(r.acts||[]).includes('push')).length};
   const sup={}; pull.forEach(r=>{ if(!r.vendor) return; const o=sup[r.vendor]||(sup[r.vendor]={v:r.vendor, n:0, trs:0}); o.n++; o.trs+=r.trs; });
   return {today, weeks,
-    head:{shortNow:shortNow.length, risk:risk.length, open:ts.length, overdue:overdue.length, order:order.length, noPO:order.filter(r=>r.noPO).length, pull:pull.length, one:one.length},
+    head:{shortNow:shortNow.length, risk:risk.length, open:ts.length, overdue:overdue.length, order:order.length, noPO:order.filter(r=>r.noPO).length, pull:pull.length, one:one.length,
+      orderT:order.filter(r=>r.trs).length, pullT:pull.filter(r=>r.trs).length},
     order, pull, one, byLine, puSum, pullSup:Object.values(sup).sort((a,b)=>b.n-a.n||b.trs-a.trs).slice(0,8),
     info:{short:Object.fromEntries(shortNow.map(d=>[d.ItemCode,[d.ItemCodeDesc||'',d.VendorName||'',(held[d.ItemCode]||[]).length]])),
           risk:Object.fromEntries(risk.map(t=>[t.trailer,[t.due_date,t.line||'',(t.at_risk_parts||[]).map(p=>p.ItemCode).slice(0,3).join(', ')]]))},
@@ -3123,7 +3150,7 @@ function trRender(){
   const runLine=lastRun?(lastRun.ok?`Last recorded ${lrEsc(fsWhen(lastRun.at))}.`:`<span style="color:var(--critical)">The last recording failed ${lrEsc(fsWhen(lastRun.at))}: ${lrEsc(lastRun.error||'')}</span>`):'Nothing recorded yet.';
   const adminBtn=admin?`<button class="export-btn" onclick="trRecordNow()" title="Records today’s numbers from the published MRP and schedule now (replaces today’s entry if there is one)">● Record today now</button>`:'';
   if(!all.length){
-    root.innerHTML=`<div class="sched-toolbar"><p class="mm-desc">Every weekday morning (about 5–6 AM Central) the team server records how many parts are short and how many trailers are at risk, from the published MRP and schedule. The first point appears after the next morning run${admin?', or select Record today now':''}.</p>
+    root.innerHTML=`<div class="sched-toolbar"><p class="mm-desc">Every weekday, when the daily email goes out or at the 10–11 AM Central check, the team server records how many parts are short and how many trailers are at risk, from the published MRP and schedule. The first point appears after the next morning run${admin?', or select Record today now':''}.</p>
       <p class="tc-small">${runLine} The server needs its copy of the team key: an admin turns it on under Data &amp; Settings → Scheduled emails (emails themselves can stay off).</p><p>${adminBtn}</p><div id="tr-msg" class="tc-msg"></div></div>`;
     return;
   }
@@ -3134,7 +3161,7 @@ function trRender(){
     <div class="tr-ks">${sub}</div><div class="tr-kd">vs 1 week ago: ${trDelta(now,wk,k)}</div><div class="tr-kd">vs 4 weeks ago: ${trDelta(now,mo,k)}</div></div>`; };
   const openNow=trVal(now,'open');
   root.innerHTML=`<div class="sched-toolbar">
-    <p class="mm-desc">Recorded every weekday morning from the published MRP and schedule, with the team settings (shortages dated by ${now.settings&&now.settings.datedBy==='sage'?'Sage':'the schedule'}, steel lead ${now.settings?now.settings.lead:8} wk). <b>Down is better</b> on every number here. A hollow dot means no new MRP was published that day, so the numbers can only move because of the date.</p>
+    <p class="mm-desc">Recorded every weekday from the published MRP and schedule, with the team settings (shortages dated by ${now.settings&&now.settings.datedBy==='sage'?'Sage':'the schedule'}, steel lead ${now.settings?now.settings.lead:8} wk). <b>Down is better</b> on every number here. A hollow dot means no new MRP was published that day, so the numbers can only move because of the date.</p>
     <div class="tb-row">
       <select class="ctrl-sel" onchange="trState.range=+this.value;trRender()">${[[30,'Last 30 days'],[90,'Last 90 days'],[365,'Last 12 months'],[0,'All history']].map(([v,l])=>`<option value="${v}"${trState.range===v?' selected':''}>${l}</option>`).join('')}</select>
       <select class="ctrl-sel" onchange="trState.line=this.value;trRender()" title="Trailers at risk chart"><option value="">All lines</option>${lines.map(l=>`<option${L===l?' selected':''}>${lrEsc(l)}</option>`).join('')}</select>
@@ -3442,7 +3469,7 @@ function ssData(){
   const get=v=>m[v]||(m[v]={v, order:[], pull:[], push:[], buyers:new Set()});
   (allData||[]).forEach(d=>{ if(!d.VendorName) return; const o=get(d.VendorName); if(d.BuyerCode) o.buyers.add(d.BuyerCode);
     if(d.urgency==='EXPEDITE') o.pull.push(d); else if(urgMatch(d,'nopo')) o.order.push(d); });
-  ((window.__pu&&window.__pu.rows)||[]).forEach(r=>{ if(!r.vendor) return; const o=get(r.vendor); o.push.push(r); if(r.buyer) o.buyers.add(r.buyer); });
+  puLive(false).rows.forEach(r=>{ if(!r.vendor) return; const o=get(r.vendor); o.push.push(r); if(r.buyer) o.buyers.add(r.buyer); });
   return Object.values(m).map(o=>({...o, n:o.order.length+o.pull.length+o.push.length, crit:o.order.filter(d=>d.urgency==='CRITICAL').length+o.pull.length}))
     .filter(o=>o.n).sort((a,b)=>b.crit-a.crit||b.n-a.n||a.v.localeCompare(b.v));
 }
@@ -4688,8 +4715,8 @@ function v2Help(){ v2Panel('Help', ''
   +'<h3>Summary tiles</h3><p>Tiles at the top of a page that change the list below get an outline when you click them, and a line under the tiles says what is applied, with <b>Show all</b> to clear it. <b>Trailers at Risk:</b> Overdue and at risk and Due in the next 4 weeks filter the trailer list; Parts blocking them opens the Top Parts view; Not at risk is information only. <b>Expedite:</b> POs involved sorts by PO arrival, Trailers waiting by most trailers, Average days late by most days late. <b>Build Blockers:</b> Blocked by 1 or 2 parts filters the Almost clear list; Parts that clear a trailer alone ranks the parts by Clears alone.</p>'
   +'<h3>Supplier Sheets</h3><p>Pick a supplier on the left (most urgent first, or search by name; the Supplier menu at the top also selects it). The page shows everything to raise with them in one call: <b>1 · Order</b> (parts with no PO or a PO that is too small, with the quantity and need-by date), <b>2 · Pull in</b> (POs that arrive after the part goes short) and <b>3 · Push out / cancel</b> (from the Push Out / Cancel tab). <b>Export for supplier</b> gives an Excel file with one sheet per section.</p><p><b>Filtering:</b> click one of the three tiles (Parts to order, POs to pull in, PO lines to push out / cancel) to show only that section; click it again or <b>Show all</b> to see everything. The switch above the supplier list (<b>All · Order · Pull in · Push out / cancel</b>) lists only suppliers with that kind of work, most first, and opens that section. The colored counts under each supplier name open that supplier at that section.</p><p>The menu groups the tabs by job: <b>Buy</b> (Purchasing Queue, Expedite, Push Out / Cancel, Supplier Sheets), <b>Production</b> (Trailers at Risk, Build Blockers, Sage vs Schedule, Where Used) and <b>Track</b> (What Changed, Trends, All Parts). At the bottom of the menu, <b>Open the dashboard on</b> sets the tab you land on when the dashboard opens (saved in this browser). After that it stays on the tab you’re on when files reload or you select Recalculate.</p>'
   +'<h3>🔎 Where Used</h3><p>Type a part number and select <b>Look up</b> (or press Enter). Every open trailer on the loaded schedule (not completed, with a due date) gets one answer:</p><ul class="chg-ul"><li><b>Yes</b>: the trailer’s sales order is listed next to the part in the MRP, so its BOM in Sage has the part. Qty and the week it’s needed come from the MRP.</li><li><b>No</b>: Sage has open demand for the trailer, but not for this part. If work has started (<b>WIP — check</b>), the part may already have been issued to it, which also removes it from the MRP.</li><li><b>Unknown</b>: Sage has no open demand for the trailer at all: its BOM isn’t loaded yet (see Sage vs Schedule → Not in Sage), or every part was already issued.</li></ul><p><b>Filters:</b> <b>Lines</b> and <b>Family</b> are checkbox lists that start with every box ticked (all). Untick the ones you don’t want, or select <b>None</b> and tick just the few you do; <b>All</b> ticks everything again. Family is the first word of the model (Magnitude, Workhorse, XTP…; EQ1–EQ3 count as EQ; axles show as 3rd Axle, 4th Axle, Rear Axle, Intermediate Axle). The number next to each choice is how many trailers it adds with the other filters applied. <b>Future only</b> shows trailers due today or later with no work started (WIP 0%). <b>Clear filters</b> resets everything. The Excel export lists exactly the trailers on screen.</p><p><b>By model</b> counts Yes / No / Unknown per model. A <b>Mixed</b> model has the part on some trailers and not others, which is usually where a BOM mistake is. Click a model to filter. <b>Export Excel</b> gives the filtered list for engineering. You can also open it from any part’s details with <b>Where used →</b>.</p><p><b>Limits:</b> the MRP only lists parts that still have open demand, and only for the weeks it covers. A part that isn’t in the MRP at all (new, no open orders) can’t be checked here: the tab suggests close part numbers in case of a typo. For a full picture of every bill that uses a part, run Sage’s Bill of Materials Where Used.</p>'
-  +'<h3>📈 Trends</h3><p>Every weekday morning (about 5–6 AM Central) the team server opens the published MRP and schedule and records the day’s numbers: <b>parts short now</b>, Critical and Expedite parts, all flagged parts, and <b>trailers at risk</b> (open trailers on Line 1, Line 2 and so on due in the next 4 weeks or overdue, the same window as Overview), with how many of those are overdue and how many different parts block them, overall and per line. While nearly every trailer is at risk, the at-risk line stays flat; <b>Parts blocking</b> and <b>Overdue at risk</b> show progress sooner. It uses the team settings saved under Data &amp; Settings → Scheduled emails (shortages dated by, steel lead, excluded lines), so every day is worked out the same way and your own browser settings don’t change the history. Down is better on every number.</p><ul class="chg-ul"><li>The four cards show today’s number and the change against about 1 week and 4 weeks ago (▼ green = better).</li><li>Choose the range and a line at the top; the line choice changes the trailer chart and cards.</li><li>Hover over a chart to see that day’s numbers and MRP file. A <b>hollow dot</b> or <b>same MRP</b> means no new MRP was published that day, so only the date moved.</li><li><b>Export Excel</b> gives every recorded day with all the counts, per line too.</li></ul><p><b>Requirements:</b> the server needs its copy of the team key (an admin turns it on under Data &amp; Settings → Scheduled emails; the emails themselves can stay off). Admins can select <b>● Record today now</b> to add today’s point right away, for example just after publishing a new MRP; it replaces today’s point. History is kept for about 3 years and is encrypted with the team key like everything else.</p>'
-  +'<h3>Push Out / Cancel</h3><p>This tab looks at <b>every open PO</b> in the MRP, not only flagged parts. For each part, stock is used first in, first out: on hand first, then past-due POs, then each PO delivery in the order it arrives, against the part’s demand (past-due demand first, then each week). Demand that stock can’t cover waits for the next delivery. Each PO delivery then gets <b>Needed</b> (how much of it is used before the MRP ends) and <b>First needed</b> (the week its first unit is used). Sage’s <b>Excess</b> on the MRP workbook’s Excess Obsolete sheet counts all open demand, including weeks after the MRP ends, so Cancel and Reduce never cut more than Sage’s excess: it is taken from the last delivery back. A <sup>*</sup> on Needed means later demand needs part of the delivery; hover over it for the numbers.</p><ul class="chg-ul"><li><b>Cancel:</b> none of the delivery is needed before the MRP ends.</li><li><b>Reduce qty:</b> only part of it is needed; <b>Suggested</b> gives the quantity to cut it to.</li><li><b>Push out:</b> its first unit isn’t needed until 4 or more weeks after it arrives (change the number of weeks on the tab; saved in this browser). <b>Suggested</b> gives the week to move it to: the week it’s first needed minus the Arrive early weeks.</li></ul><p><b>Before you cancel, check:</b> the MRP only has demand up to its last week, and trailers whose bill of materials isn’t in Sage yet have no demand at all (see Sage vs Schedule → Not in Sage). Lines tagged <b>Near MRP end</b> arrive in the last weeks of the MRP, so later trailers may still need them; tick <b>Hide “Near MRP end”</b> to leave them out. Parts tagged <b>Also short</b> go short at some point in this MRP: moving a delivery to its suggested week still covers the demand shown, but open part details before cutting anything. Stock parts bought in bulk will show as Reduce qty; use judgment. When two POs arrive the same week, the MRP gives one total for both, so they show on one line. Past-due PO quantity has no PO number in the MRP, so it shows as <b>Past-due PO</b>.</p><p><b>Last used</b> and the part panel’s Sage excess and last received come from the MRP workbook’s <b>Excess Obsolete</b> sheet. Click a row for the part’s POs and week-by-week demand, or a PO number for the PO. Statuses on this tab are separate from the part statuses and are shared with the team the same way. Arriving soon matters most: once the supplier ships, it’s too late to push out.</p>'
+  +'<h3>📈 Trends</h3><p>Every weekday, when the daily email goes out or at the 10–11 AM Central check, the team server opens the published MRP and schedule and records the day’s numbers: <b>parts short now</b>, Critical and Expedite parts, all flagged parts, and <b>trailers at risk</b> (open trailers on Line 1, Line 2 and so on due in the next 4 weeks or overdue, the same window as Overview), with how many of those are overdue and how many different parts block them, overall and per line. While nearly every trailer is at risk, the at-risk line stays flat; <b>Parts blocking</b> and <b>Overdue at risk</b> show progress sooner. It uses the team settings saved under Data &amp; Settings → Scheduled emails (shortages dated by, steel lead, excluded lines), so every day is worked out the same way and your own browser settings don’t change the history. Down is better on every number.</p><ul class="chg-ul"><li>The four cards show today’s number and the change against about 1 week and 4 weeks ago (▼ green = better).</li><li>Choose the range and a line at the top; the line choice changes the trailer chart and cards.</li><li>Hover over a chart to see that day’s numbers and MRP file. A <b>hollow dot</b> or <b>same MRP</b> means no new MRP was published that day, so only the date moved.</li><li><b>Export Excel</b> gives every recorded day with all the counts, per line too.</li></ul><p><b>Requirements:</b> the server needs its copy of the team key (an admin turns it on under Data &amp; Settings → Scheduled emails; the emails themselves can stay off). Admins can select <b>● Record today now</b> to add today’s point right away, for example just after publishing a new MRP; it replaces today’s point. History is kept for about 3 years and is encrypted with the team key like everything else.</p>'
+  +'<h3>Push Out / Cancel</h3><p>This tab looks at <b>every open PO</b> in the MRP, not only flagged parts. For each part, stock is used first in, first out: on hand first, then past-due POs, then each PO delivery in the order it arrives, against the part’s demand (past-due demand first, then each week). Demand that stock can’t cover waits for the next delivery. Each PO delivery then gets <b>Needed</b> (how much of it is used before the MRP ends) and <b>First needed</b> (the week its first unit is used). Sage’s <b>Excess</b> on the MRP workbook’s Excess Obsolete sheet counts all open demand, including weeks after the MRP ends, so Cancel and Reduce never cut more than Sage’s excess: it is taken from the last delivery back. A <sup>*</sup> on Needed means later demand needs part of the delivery; hover over it for the numbers.</p><ul class="chg-ul"><li><b>Cancel:</b> none of the delivery is needed before the MRP ends.</li><li><b>Reduce qty:</b> only part of it is needed; <b>Suggested</b> gives the quantity to cut it to.</li><li><b>Push out:</b> the part has enough on order for the whole MRP, and this delivery’s first unit isn’t needed until 4 or more weeks after it arrives (change the number of weeks on the tab; saved in this browser). <b>Suggested</b> gives the week to move it to: the week it’s first needed minus the Arrive early weeks.</li></ul><p><b>Before you cancel, check:</b> the MRP only has demand up to its last week, and trailers whose bill of materials isn’t in Sage yet have no demand at all (see Sage vs Schedule → Not in Sage). Lines tagged <b>Near MRP end</b> arrive in the last weeks of the MRP, so later trailers may still need them; tick <b>Hide “Near MRP end”</b> to leave them out. <b>Early and short at once:</b> a delivery can arrive weeks before it’s needed while the part still runs out later, because not enough is on order. Those parts need a bigger order, so their push outs are left out of the list, the counts, Supplier Sheets and the weekly email. Tick <b>Show push outs that are also short</b> to see them. Any part that runs short is tagged, for example <b>Short 54 from Feb 7</b> (the most it will be short in this MRP, and the week it starts). Stock parts bought in bulk will show as Reduce qty; use judgment. When two POs arrive the same week, the MRP gives one total for both, so they show on one line. Past-due PO quantity has no PO number in the MRP, so it shows as <b>Past-due PO</b>.</p><p><b>Last used</b> and the part panel’s Sage excess and last received come from the MRP workbook’s <b>Excess Obsolete</b> sheet. Click a row for the part’s POs and week-by-week demand, or a PO number for the PO. Statuses on this tab are separate from the part statuses and are shared with the team the same way. Arriving soon matters most: once the supplier ships, it’s too late to push out.</p>'
   +'<h3>Investigate and follow up</h3><p>Click a part number for details. Click an Open PO badge for the delivery breakdown. Work statuses do not change MRP urgency. When you are signed in they are shared with the team and show who set them and when; otherwise they are saved in this browser only.</p>'
   +'<h3>Team shared folder (same files for everyone)</h3><p>Connect the dashboard to one folder the whole team syncs from SharePoint. Every time anyone opens the dashboard, it loads the <b>newest MRP (.xlsm)</b> and the <b>newest schedule (.xlsx with “Schedule” in the name)</b> in that folder. “Newest” means the latest <b>report date in the file name</b> (for example MRP_REPORT_10.29.26, or the export number at the end of a Monday schedule file), not when the file was last saved. Date modified is only used when the names have the same date or no date. To update everyone, save the new file into the folder, or choose it in the dashboard and select <b>Save to team folder</b> when asked.</p><p><b>One-time setup for each person</b><br>1. In SharePoint, open the team folder that holds the MRP and schedule and select <b>Sync</b> (or <b>Add shortcut to My files</b>), so it appears in File Explorer.<br>2. In the dashboard, open <b>Data &amp; Settings</b> and select <b>Connect team folder…</b>.<br>3. Pick that folder and select <b>View files</b>, then <b>Allow</b>. If Chrome or Edge offers <b>Allow on every visit</b>, choose it so the team files open with no clicks.<br>Otherwise, when you open the dashboard, select <b>Open team files</b> in the notice in the bottom-right corner.</p><p>The line under the page title shows <b>👥 Team files</b> with the <b>report date</b> of the MRP and the schedule (from the file names), and who published them and when. It turns orange when the MRP’s report date is more than 7 days old. If it shows <b>💾 My saved files</b>, you are looking at your own copy, not the team folder.</p>'
   +'<h3>My saved copy</h3><p>Your latest files are also kept in this browser, so the dashboard still opens when the team folder is not connected or not available. Choosing a new file replaces this copy. To remove it, open <b>Data &amp; Settings</b> and select <b>Forget my saved copy</b>.</p>'
@@ -4702,7 +4729,7 @@ function v2Help(){ v2Panel('Help', ''
   +'<h3>Work statuses</h3><p>Every tab uses the same four statuses: <b>— Not started</b>, <b>📞 Contacted supplier</b>, <b>📋 PO / date set</b> and <b>✅ Confirmed</b>.</p><p><b>⚠ Changed since set</b> appears under a status when the part changed after the status was chosen: it now goes short sooner, the shortage got bigger, or its PO changed (new, gone, or different). Hover over the tag to see what changed. After you have checked it, click the tag to mark the status current. To list them all, open <b>All Parts</b> and choose <b>Work Status → ⚠ Changed since set</b>. The count also shows in the green status summary in the header.</p>'
   +'<h3>Urgency filters</h3><p><b>⏱ Short now</b> (Purchasing Queue and All Parts) shows parts that are already short this week: their balance goes negative this week or earlier. These are the ones holding up builds today. A red <b>Short now</b> tag also appears under the Goes Negative date. <b>No buyer</b> (buyer filters) shows flagged parts that have no buyer code in the MRP, so they don’t get missed.</p><p>The <b>Status</b> column stays pinned to the right edge of wide tables, so you can set a status without scrolling sideways.</p>'
   +'<h3>How the schedule is read</h3><p>Trailers in the <b>Completions</b> group, or with <b>Inspected &amp; Completed</b> set to <b>Done</b>, are done (Ship Hold is still open). Trailers in a <b>Line</b> group (and Military) are open. Trailers without a due date are left out of the trailer views (Overview, Trailers at Risk, By Week, Line Reports) until they get one; parts are still flagged from the MRP. Columns are found by their header names (Name, Due Date, Customer, Model, WIP Progress), so moving columns on the Monday board does not break anything. Only Name and Due Date are required; if either is missing, a notice says so.</p><p><b>Product lines.</b> Consignment product lines (0003, 0019, 0041, 0045, FAST, 0069) are left out by default. Your choices under <b>Advanced: individual product line control</b> on the start screen are kept every time you load an MRP or select Recalculate.</p><p><b>Clearing statuses.</b> Open <b>Data &amp; Settings</b> and select <b>Clear all statuses…</b>. When signed in, only an admin can do this, because it clears them for the whole team.</p>'
-  +'<h3>📧 Scheduled Line Report emails (admin)</h3><p>An admin can have the server email a report every weekday morning. It covers trailers due in the next 4 weeks plus overdue, with the printable Line Report attached as a PDF:</p><ol><li><b>Headline:</b> parts short now, trailers blocked, overdue and blocked, parts to order, each with ▲/▼ for the change since the last report (green = better, red = worse).</li><li><b>What changed:</b> parts that newly went short or cleared, and trailers that newly became blocked or cleared.</li><li><b>Order now:</b> parts short within the steel lead time with no PO or too little on order, the ones holding up the most trailers first.</li><li><b>Pull in:</b> parts whose PO arrives after the part goes short.</li><li><b>One part from clear:</b> each part that on its own would clear blocked trailers, with those trailers.</li><li><b>By line:</b> open, blocked, overdue and 1 part away for each line, and the part holding up the most.</li></ol><p>The weekly report adds the last 4 weeks, the suppliers to call and the Push Out / Cancel totals. The buttons at the bottom open the dashboard on that tab. The change since the last report starts with the second report after this version is deployed, because each day’s lists are saved when the report runs.</p><p> Set it up in <b>Data &amp; Settings → Scheduled Line Report emails</b>: add the email addresses, pick the lines, select <b>Preview</b> to check it, <b>Send a test to me</b>, then <b>Save and turn on</b>. It uses the files most recently published to the team, and warns in the email when they are 3 or more days old.</p>'
+  +'<h3>📧 Scheduled Line Report emails (admin)</h3><p>The server emails a one-screen report each weekday. It covers trailers due in the next 4 weeks plus overdue, with the full Line Report attached as a PDF.</p><p><b>When it goes out:</b> as soon as both the MRP and the schedule have been published that day, whoever publishes them (keep the page open for about a minute after publishing). If one or both are missing at the 10–11 AM Central check (an hour later in summer), it goes out anyway with a warning saying which file is old. If both files are published after that, the new numbers go out with a subject starting “Update ·”.</p><p><b>What is in it:</b></p><ol><li><b>Headline:</b> trailers blocked, overdue and blocked, parts to order and POs to pull in. The last two count only parts holding up a trailer in the window, so they are smaller than the Purchasing Queue and Expedite tabs. ▲/▼ is the change since the last report (green = better, red = worse).</li><li><b>What changed:</b> trailers cleared or newly blocked, and parts that cleared or went short.</li><li><b>Do these first:</b> the five parts that clear the most trailers on their own.</li><li><b>Holding up the most trailers:</b> the five parts that hold the most trailers that are also short other parts.</li><li><b>By line:</b> blocked trailers out of open trailers, and how many are overdue.</li></ol><p>The weekly report adds the last 4 weeks, the suppliers to call and the Push Out / Cancel totals. The change since the last report starts with the second report after setup.</p><p><b>Who gets it:</b> Resend’s free test address can only email the account owner, so it emails <b>Your Outlook address</b> and a Power Automate flow in that mailbox re-sends it to the <b>Team list</b>. To add or remove someone, edit the Team list in Data &amp; Settings and select <b>Save</b>; the flow itself never changes. The list travels in the email’s Reply To field, which the flow uses as its To.</p><p><b>Set it up:</b> in <b>Data &amp; Settings → Scheduled Line Report emails</b>, fill in your address, test address and Team list, select <b>Preview daily</b>, then <b>Send a test to me</b>, then <b>Save and turn on</b>. A test only ever goes to your test address, even through the flow. <b>Send an update to everyone now</b> sends the current numbers to the whole team at any time.</p><p><b>If something looks wrong:</b></p><ul class="chg-ul"><li><b>You got it but the team didn’t:</b> check the flow’s run history in Power Automate.</li><li><b>Nobody got it:</b> Data &amp; Settings shows the last send or the error.</li><li><b>No PDF:</b> the email says so when it could not be made. If your copy has the PDF but the team’s doesn’t, raise the flow’s Delay to 5 minutes.</li></ul>'
   +'<h3>PO details</h3><p>Click any PO number (Purchasing Queue, All Parts, Expedite, Trailers at Risk, the Overview, part details and What Changed) to see everything on that PO in the MRP: each part, the week it arrives, the quantity, whether that part is short, and whether the line arrives after the part’s need-by date. Received quantities and prices aren’t in the MRP, so they don’t show.</p>'
   +'<h3>Excluded product lines</h3><p>Consignment lines (0003, 0019, 0041, 0045) plus FAST and 0069 are left out by default. To change which lines are left out, open <b>Data &amp; Settings</b>, check or uncheck lines under <b>Excluded product lines</b>, then select <b>Apply and recalculate</b>. Your choice is remembered in this browser, and the header shows the excluded lines.</p>'
   +'<h3>📅 Sage vs Schedule</h3><p>Sage should need a trailer’s parts in the MRP week 2 weeks before the trailer’s schedule due date (the schedule’s Parts Delivery Date). This tab lists every open trailer where it doesn’t: <b>Sage later</b> (the riskiest: parts may be needed sooner than the dashboard shows), <b>Sage earlier</b> (parts may look more urgent than they are), <b>Past due in Sage</b> but due later on the schedule, <b>Past due in both</b> but not in Completions, <b>Not in Sage</b> (open trailers at 0% WIP with no parts demand in the MRP, so their shortages can’t be seen), and trailers <b>Listed twice</b> on the schedule. <b>Gap</b> is Sage’s week minus the week it should be. Click a card to filter, a column heading to sort, or a trailer to see its short parts. Fix the dates in Sage or on the schedule and the list shrinks with the next files.</p>'
@@ -5428,16 +5455,18 @@ async function erLoad(){
   const dayOpts=[1,2,3,4,5].map(i=>`<option value="${i}"${s.weekly.day===i?' selected':''}>${d.days[i]}</option>`).join('');
   const wkOpts=(v,list)=>list.map(n=>`<option value="${n}"${v===n?' selected':''}>${n?'next '+n+' weeks':'all open trailers'}</option>`).join('');
   const ok=(b,t,f)=>`<span class="cchip ${b?'c-green':'c-red'}">${b?'✓ '+t:'✗ '+f}</span>`;
-  const last=st?(st.ok?`Last sent ${v2Escape(fsWhen(st.at))}: ${v2Escape(st.kind)} report to ${st.to} people${st.pdf?' with PDF':''}${st.pdfError?' (PDF failed: '+v2Escape(st.pdfError)+')':''}.${st.note?' '+v2Escape(st.note):''}`:`<span style="color:var(--critical)">Last try ${v2Escape(fsWhen(st.at))} failed: ${v2Escape(st.error)}</span>`):'Nothing sent yet.';
+  const last=st?(st.ok?`Last sent ${v2Escape(fsWhen(st.at))}: ${v2Escape(st.kind)} report for ${st.to} ${st.to===1?'person':'people'}${st.pdf?' with PDF':''}${st.pdfError?' (PDF failed: '+v2Escape(st.pdfError)+')':''}.${st.note?' '+v2Escape(st.note):''}`:`<span style="color:var(--critical)">Last try ${v2Escape(fsWhen(st.at))} failed: ${v2Escape(st.error)}</span>`):'Nothing sent yet.';
   box.innerHTML=`
-    <p>Every weekday morning (about 5–6 AM Central) the server builds the Line Report from the published team files and emails it. On the weekly day the full weekly report goes out instead of the daily one. Each morning it also records the day’s numbers for <b>📈 Trends</b>; that keeps running while emails are turned off, as long as the server has its key.</p>
+    <p>The email goes out by itself each weekday <b>as soon as both the MRP and the schedule have been published that day</b>, no matter who publishes them. If one or both are still missing when the server checks (between 10 and 11 AM Central, an hour later in summer), it sends anyway with a warning at the top. On the weekly day the weekly report goes out instead. The day’s numbers are also recorded for <b>📈 Trends</b>, even while emails are turned off, as long as the server has its key.</p>
     <div class="er-checks">${ok(d.keyStored,'Server can read the team files','Not turned on')} ${ok(d.env.resend,'Resend key set','RESEND_API_KEY missing in Vercel')} ${ok(d.env.cron,'Schedule secret set','CRON_SECRET missing in Vercel')} ${ok(s.enabled,'Emails on','Emails off')}</div>
-    <p class="tc-small">Sending from: <b>${v2Escape(d.env.from)}</b>${/resend\.dev/.test(d.env.from)?' — Resend’s test address: it can only email the address you signed up to Resend with, until your company domain is set up.':''}</p>
+    <p class="tc-small">Sending from: <b>${v2Escape(d.env.from)}</b>${/resend\.dev/.test(d.env.from)?' — Resend’s test address: it can only email the address you signed up to Resend with, so your Outlook flow (Power Automate) re-sends the report to the team list below.':''}</p>
     <p class="tc-small">${last}</p>
-    <label class="er-l">Send to <small>(email addresses, one per line or separated by commas)</small><textarea id="er-to" rows="3">${v2Escape(s.recipients.join('\n'))}</textarea></label>
+    <label class="er-l">Your Outlook address <small>(Resend emails the report here; with Resend’s test address it must be the one you signed up with)</small><textarea id="er-to" rows="1">${v2Escape(s.recipients.join('\n'))}</textarea></label>
+    <label class="er-l">Team list <small>(who gets the report from your Outlook flow; one per line or separated by commas. Leave empty to send only to you.)</small><textarea id="er-team" rows="4">${v2Escape((s.team||[]).join('\n'))}</textarea></label>
     <label class="er-l">Your email for tests<input id="er-test" type="email" value="${v2Escape(s.testTo||'')}"></label>
     <div class="er-l">Lines<div class="pl-set er-lines">${lineBoxes||'<span class="tc-small">Load a schedule to choose lines.</span>'}</div></div>
     <div class="er-grid">
+      <label><input type="checkbox" id="er-auto"${s.autoSend!==false?' checked':''}> Send as soon as both files are published that day <small>(off: only at the 10–11 AM check)</small></label>
       <label><input type="checkbox" id="er-daily"${s.daily.on?' checked':''}> <b>Daily</b> (Mon–Fri): trailers due in the <select id="er-dweeks" class="ctrl-sel">${wkOpts(s.daily.weeks,[2,4,6,8])}</select>
  plus overdue<input type="checkbox" id="er-urgent" hidden${s.daily.urgentOnly?' checked':''}></label>
       <label><input type="checkbox" id="er-weekly"${s.weekly.on?' checked':''}> <b>Weekly</b> on <select id="er-wday" class="ctrl-sel">${dayOpts}</select> (adds the last 4 weeks, suppliers to call and push out): the PDF covers trailers due in the <select id="er-wweeks" class="ctrl-sel">${wkOpts(s.weekly.weeks,[4,8,12,0])}</select></label>
@@ -5451,7 +5480,7 @@ async function erLoad(){
       <button class="export-btn" onclick="erPreview('daily')">Preview daily</button>
       <button class="export-btn" onclick="erPreview('weekly')">Preview weekly</button>
       <button class="export-btn" onclick="erTest(false)">Send a test to me</button>
-      ${s.recipients.length?'<button class="export-btn" onclick="erTest(true)">Send now to everyone</button>':''}
+      ${s.recipients.length?'<button class="export-btn primary" onclick="erUpdate()" title="Emails everyone on the list now, from the files published to the team. Use it after you publish a new MRP or schedule.">Send an update to everyone now</button>':''}
       ${d.keyStored?'<button class="export-btn" onclick="erForget()">Remove the server’s key</button>':''}
     </p>
     <div id="er-msg" class="tc-msg"></div>
@@ -5459,7 +5488,7 @@ async function erLoad(){
 }
 function erMsg(t, ok){ const m=document.getElementById('er-msg'); if(m){ m.textContent=t; m.className='tc-msg'+(ok?' ok':''); } }
 function erCollect(enabled){
-  return {enabled, recipients:document.getElementById('er-to').value, testTo:document.getElementById('er-test').value.trim(),
+  return {enabled, recipients:document.getElementById('er-to').value, team:document.getElementById('er-team').value, autoSend:document.getElementById('er-auto').checked, testTo:document.getElementById('er-test').value.trim(),
     lines:[...document.querySelectorAll('.er-line:checked')].map(c=>c.value),
     daily:{on:document.getElementById('er-daily').checked, weeks:+document.getElementById('er-dweeks').value, urgentOnly:document.getElementById('er-urgent').checked},
     weekly:{on:document.getElementById('er-weekly').checked, day:+document.getElementById('er-wday').value, weeks:+document.getElementById('er-wweeks').value},
@@ -5490,6 +5519,40 @@ async function erPreview(kind){
     const w=window.open('','_blank'); if(!w) throw new Error('your browser blocked the preview window');
     w.document.open(); w.document.write(t); w.document.close(); erMsg('Preview opened in a new tab (the PDF isn’t included in previews).', true);
   }catch(e){ erMsg('Could not build the preview: '+e.message); }
+}
+// 2.39: email an update to everyone now (after publishing). The server saves today's numbers, compares with the
+// last report people saw, and sends with the subject starting "Update ·".
+async function erUpdate(skipAsk){
+  if(!TC.user || TC.user.role!=='admin'){ sdToast('Only an admin can send the update email.'); return; }
+  if(!skipAsk && !(await uiConfirm('Email an update to everyone on the list now? It uses the MRP and schedule published to the team.','Send update'))) return;
+  const say=(t,ok)=>{ if(document.getElementById('er-msg')) erMsg(t, ok); sdToast(t, [], !ok); };
+  say('Building and sending the update… (up to a minute)', true);
+  const send=()=>tcFetch('/reports?op=update', {json:{}, timeout:150000});
+  try{
+    let d;
+    try{ d=await send(); }
+    catch(e){   // the server doesn't hold the team key yet: give it this browser's copy once, then try again
+      if(!/not turned on/i.test(e.message||'') || !TC.keyRaw) throw e;
+      await tcFetch('/reports?op=key', {json:{key:tcB64(TC.keyRaw)}}); d=await send();
+    }
+    if(document.getElementById('er-box')) erLoad().catch(()=>{});
+    say(`Update sent for ${d.to.length} ${d.to.length===1?'person':'people'}${d.pdf?' with the PDF':''}.${d.comparedWith?' Changes are since '+d.comparedWith.replace(/\d{4}-\d{2}-\d{2}/,x=>trD(x))+'.':''}${d.pdfError?' The PDF failed: '+d.pdfError:''}`, true);
+  }catch(e){ say('Could not send the update: '+(e.message||e), false); }
+}
+// 2.40: after anyone publishes, the server sends the day's email if both files are in and it hasn't gone out yet
+async function erAfterPublish(name){
+  const m=TC.manifest||{}, isToday=e=>e&&e.publishedAt&&new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago'}).format(new Date(e.publishedAt))===TODAY_STR;
+  if(isToday(m.mrp)&&isToday(m.sched)) sdToast(`Published “${name}”. Checking whether today’s email needs to go out… keep this page open for about a minute.`, [], true);
+  let d; try{ d=await tcFetch('/reports?op=published', {json:{mrp:m.mrp&&m.mrp.id, sched:m.sched&&m.sched.id}, timeout:150000}); }
+  catch(e){ sdToast(`Published “${name}”, but today’s email could not be sent: ${e.message||e}`+(TC.user&&TC.user.role==='admin'?'. Try Data & Settings → Send an update to everyone now.':'. Let the admin know.')); return; }
+  if(d.sent){ sdToast(`Published “${name}”. Today’s email was sent${d.to?` for ${d.to} ${d.to===1?'person':'people'}`:''}.${d.pdfError?' The PDF failed: '+d.pdfError:''}`); return; }
+  if(d.waiting){ sdToast(`Published “${name}”. Today’s email goes out as soon as the ${d.waiting} is published too.`); return; }
+  if(TC.user&&TC.user.role==='admin'&&!d.busy) erOfferUpdate(name); else sdToast(`Published “${name}” to the team.`);
+}
+function erOfferUpdate(name){
+  if(!TC.user || TC.user.role!=='admin') return;
+  sdToast(`Published “${name}”. Send an update email to everyone now? If you’re also publishing the ${/sched/i.test(name)?'MRP':'schedule'}, publish it first.`,
+    [{label:'Send update email', primary:true, fn:()=>{ sdToastClose(); erUpdate(true); }}], true);
 }
 async function erTest(all){
   if(all && !(await uiConfirm('Send the report to everyone on the list now?','Send'))) return;
@@ -5928,6 +5991,7 @@ async function tcPublish(kind, bytes, name, modified, quiet){
   }
   note(`Published “${name}” to the team. Everyone gets it the next time they open the dashboard.`);
   if(kind==='mrp' && window.lastRawFileName===name) tcPublishSnap(true).catch(e=>console.warn('MRP summary not published', e));   // for What Changed
+  setTimeout(()=>erAfterPublish(name), 0);   // 2.40: the day's email goes out once both files are published (after any 'Published' message)
   return d.manifest;
 }
 async function tcPublishOpen(kind){

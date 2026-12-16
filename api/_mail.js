@@ -105,15 +105,14 @@ function delta(now, before, upIsBad = true) {
 }
 function tile(label, n, sub, col, tint, dl) {
   return `<td width="25%" valign="top" style="padding:4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${tint};border:1px solid ${C.border};border-radius:8px">
-  <tr><td style="${F}padding:10px 12px">
+  <tr><td style="${F}padding:8px 11px">
     <div style="font-size:11px;font-weight:700;color:${C.text}">${label}</div>
-    <div style="font-size:26px;font-weight:700;color:${col};line-height:1.2;margin-top:2px">${n}</div>
-    <div style="margin:3px 0 2px">${dl || '&nbsp;'}</div>
+    <div style="white-space:nowrap;margin-top:1px"><span style="font-size:25px;font-weight:700;color:${col};line-height:1.2">${n}</span>${dl ? ' &nbsp;' + dl : ''}</div>
     <div style="font-size:11px;color:${C.text};line-height:1.35">${sub}</div></td></tr></table></td>`;
 }
 function band(title, sub, tint, col) {
-  return `<tr><td style="padding:18px 0 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="${F}background:${tint};border-radius:6px;padding:8px 12px">
-    <span style="font-size:15px;font-weight:700;color:${col}">${title}</span>${sub ? `<span style="font-size:12px;color:${C.text}"> &nbsp;·&nbsp; ${sub}</span>` : ''}</td></tr></table></td></tr>`;
+  return `<tr><td style="padding:12px 0 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="${F}background:${tint};border-radius:6px;padding:6px 12px">
+    <span style="font-size:14px;font-weight:700;color:${col}">${title}</span>${sub ? `<span style="font-size:12px;color:${C.text}"> &nbsp;·&nbsp; ${sub}</span>` : ''}</td></tr></table></td></tr>`;
 }
 const grid = (head, rows) => `<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid ${C.border};background:#fff">
   <tr>${head}</tr>${rows}</table></td></tr>`;
@@ -128,73 +127,47 @@ export function buildActionEmail(ed, prev, trend, info) {
   const title = weekly ? 'Weekly Purchasing & Build Report' : 'Daily Purchasing & Build Report';
   const since = p ? (weekly ? `since ${day(prev.date)}` : `since ${day(prev.date)}`) : '';
 
-  // 1. headline
-  const tiles = tile('Parts short now', n0(h.shortNow), 'Already short this week, holding up builds', C.red, '#FEF6F6', delta(h.shortNow, ph && ph.shortNow))
-    + tile('Trailers blocked', n0(h.risk), `Of ${n0(h.open)} due in the next ${ed.weeks} weeks or overdue`, C.orange, '#FFF9F3', delta(h.risk, ph && ph.risk))
-    + tile('Overdue and blocked', n0(h.overdue), 'Past the schedule due date, still short a part', C.red, '#FEF6F6', delta(h.overdue, ph && ph.overdue))
-    + tile('Parts to order', n0(h.order), `Short within the steel lead time · ${n0(h.noPO)} have no PO`, C.blue, '#F5F8FF', delta(h.order, ph && ph.order));
+  // 2.40: one screen. 1. headline (order / pull in count only parts holding up a trailer in the window)
+  const tiles = tile('Trailers blocked', n0(h.risk), `of ${n0(h.open)} open`, C.orange, '#FFF9F3', delta(h.risk, ph && ph.risk))
+    + tile('Overdue and blocked', n0(h.overdue), 'past the due date', C.red, '#FEF6F6', delta(h.overdue, ph && ph.overdue))
+    + tile('Parts to order', n0(h.orderT), 'holding up a trailer', C.blue, '#F5F8FF', delta(h.orderT, ph && ph.orderT))
+    + tile('Parts to pull in', n0(h.pullT), 'holding up a trailer', C.purple, '#F8F5FF', delta(h.pullT, ph && ph.pullT));
 
-  // 2. what changed
+  // 2. what changed: one line each, only what moved
   let changed = '';
   if (p && p.keys) {
     const diff = (a, b) => { const B = new Set(b || []); return (a || []).filter((x) => !B.has(x)); };
-    const newShort = diff(ed.keys.short, p.keys.short), clrShort = diff(p.keys.short, ed.keys.short);
-    const newRisk = diff(ed.keys.risk, p.keys.risk), clrRisk = diff(p.keys.risk, ed.keys.risk);
     const SH = { ...(p.info && p.info.short || {}), ...ed.info.short }, RK = { ...(p.info && p.info.risk || {}), ...ed.info.risk };
     const byHeld = (a, b) => ((SH[b] || [])[2] || 0) - ((SH[a] || [])[2] || 0) || a.localeCompare(b);
     const byDue = (a, b) => String((RK[a] || [])[0] || '').localeCompare(String((RK[b] || [])[0] || '')) || a.localeCompare(b);
-    const col = (label, list, tint, colr, fmt, sort) => {
-      const top = list.slice().sort(sort).slice(0, 5);
-      return `<td width="25%" valign="top" style="padding:4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.border};border-radius:6px;background:#fff">
-        <tr><td style="${F}background:${tint};padding:6px 10px;border-radius:6px 6px 0 0;font-size:12px;font-weight:700;color:${colr}">${label} · ${n0(list.length)}</td></tr>
-        <tr><td style="${F}padding:6px 10px;font-size:11.5px;color:${C.text};line-height:1.5">${top.length ? top.map(fmt).join('<br>') : 'None'}${list.length > 5 ? `<br><b>+${n0(list.length - 5)} more</b>` : ''}</td></tr></table></td>`;
-    };
-    const fp = (c) => `<b>${esc(c)}</b> ${esc(String((SH[c] || [])[0] || '').slice(0, 22))}`;
-    const ft = (t) => `<b>${esc(t)}</b> ${esc(shortLine((RK[t] || [])[1]))} · due ${day((RK[t] || [])[0])}`;
-    changed = band(`What changed ${since}`, `MRP ${esc(prev.mrp && prev.mrp.name || '')}${prev.mrp && info.mrpName && prev.mrp.name === info.mrpName ? ' (same MRP file: changes come from the schedule or the date)' : ''}`, T.blue, '#1D4ED8')
-      + `<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-        ${col('Newly short', newShort, T.red, '#B91C1C', fp, byHeld)}${col('No longer short', clrShort, T.green, '#15803D', fp, byHeld)}
-        ${col('Trailers newly blocked', newRisk, T.orange, '#C2410C', ft, byDue)}${col('Trailers cleared', clrRisk, T.green, '#15803D', ft, byDue)}</tr></table></td></tr>`;
-  } else {
-    changed = band('What changed', '', T.blue, '#1D4ED8') + note('This is the first report with saved lists, so there is nothing to compare yet. From the next report on, this section lists parts that went short or cleared and trailers that became blocked or cleared.');
-  }
+    const ft = (t) => `${esc(t)} (${esc(shortLine((RK[t] || [])[1]))})`, fp = (c) => `${esc(c)} ${esc(String((SH[c] || [])[0] || '').slice(0, 18).trim())}`;
+    const item = (list, label, col, fmt, sort, cap) => list.length ? `<b style="color:${col}">${n0(list.length)} ${label}:</b> ${list.slice().sort(sort).slice(0, cap).map(fmt).join(', ')}${list.length > cap ? ` +${n0(list.length - cap)} more` : ''}` : '';
+    const G = '#15803D', D = '#B91C1C';
+    const rows = [item(diff(ed.keys.risk, p.keys.risk), 'newly blocked', D, ft, byDue, 6), item(diff(p.keys.risk, ed.keys.risk), 'cleared or finished', G, ft, byDue, 6),
+      item(diff(ed.keys.short, p.keys.short), 'parts newly short', D, fp, byHeld, 3), item(diff(p.keys.short, ed.keys.short), 'parts no longer short', G, fp, byHeld, 3)].filter(Boolean);
+    changed = band(`What changed ${since}`, prev.mrp && info.mrpName && prev.mrp.name === info.mrpName ? 'same MRP file' : '', T.blue, '#1D4ED8')
+      + `<tr><td style="${F}font-size:12px;color:${C.text};line-height:1.65;padding:2px 10px">${rows.join('<br>') || 'Nothing changed.'}</td></tr>`;
+  } else changed = band('What changed', '', T.blue, '#1D4ED8') + note('This is the first report, so there is nothing to compare yet. Changes show from the next one on.');
 
-  // 3. act today
-  const CAP = weekly ? 15 : 10;
-  const ord = ed.order.slice().sort((a, b) => b.trs - a.trs || (a.need || '9999').localeCompare(b.need || '9999') || a.code.localeCompare(b.code)).slice(0, CAP);
-  const ordRows = ord.map((r, i) => zrow(i, td(part(r.code, r.desc)) + td(`${esc(r.vendor || '—')}<br><span style="font-size:11px">Buyer ${esc(r.buyer || '—')}</span>`)
-    + td(day(r.need), 'white-space:nowrap') + td(n0(r.short), 'text-align:right') + td(`<b>${r.trs}</b>`, 'text-align:right')
-    + td(r.noPO ? `<b style="color:#B91C1C">No PO</b>` : 'PO too small', 'white-space:nowrap'))).join('');
-  const pul = ed.pull.slice(0, CAP);
-  const pulRows = pul.map((r, i) => zrow(i, td(part(r.code, r.desc)) + td(`${esc(r.vendor || '—')}<br><span style="font-size:11px">Buyer ${esc(r.buyer || '—')}</span>`)
-    + td(esc(r.po || '—'), 'white-space:nowrap') + td(day(r.arrives), 'white-space:nowrap') + td(day(r.need), 'white-space:nowrap')
-    + td(`<b style="color:${r.late >= 30 ? '#B91C1C' : r.late >= 14 ? '#C2410C' : C.text}">${r.late}</b>`, 'text-align:right') + td(`<b>${r.trs}</b>`, 'text-align:right'))).join('');
-  // one row per part: the trailers it clears on its own (production sees the trailers, buyers see the part)
-  const OCAP = weekly ? 15 : 10;
-  const og = {}; ed.one.forEach((r) => { const o = og[r.code] || (og[r.code] = { ...r, trs: [] }); o.trs.push(r); });
-  const groups = Object.values(og).sort((a, b) => b.trs.length - a.trs.length || a.trs[0].due.localeCompare(b.trs[0].due));
-  const one = groups.slice(0, OCAP);
-  const oneRows = one.map((g, i) => { const od = g.trs.filter((r) => r.due < ed.today).length;
-    const list = g.trs.slice(0, 8).map((r) => `<b>${esc(r.trailer)}</b> ${esc(shortLine(r.line))} ${day(r.due)}`).join(', ') + (g.trs.length > 8 ? `, +${g.trs.length - 8} more` : '');
-    return zrow(i, td(part(g.code, g.desc)) + td(`<b>${esc(g.act)}</b><br><span style="font-size:11px">${esc(g.vendor || '')}</span>`)
-      + td(`<b style="font-size:14px">${g.trs.length}</b>${od ? `<br><span style="font-size:10px;font-weight:700;color:#B91C1C;white-space:nowrap">${od} OVERDUE</span>` : ''}`, 'text-align:right')
-      + td(`<span style="font-size:11.5px;line-height:1.5">${list}</span>`)); }).join('');
-  const more = (n, shown, tab, what) => n > shown ? note(`+${n0(n - shown)} more ${what}: ${link(info.site, tab, 'open in the dashboard')}.`) : '';
-  const act = band('Order now', `${n0(h.order)} parts short within the steel lead time with no PO or too little on order · sorted by trailers held up`, T.red, '#B91C1C')
-    + (ord.length ? grid(th('Part') + th('Supplier') + th('Short by') + th('Qty short', 1) + th('Trailers', 1) + th('PO'), ordRows) + more(ed.order.length, ord.length, 'actions', 'parts to order') : note('Nothing to order.'))
-    + band('Pull in', `${n0(h.pull)} parts with a PO that arrives after the part goes short · call the supplier`, T.purple, '#6D28D9')
-    + (pul.length ? grid(th('Part') + th('Supplier') + th('PO') + th('Arrives') + th('Needed') + th('Days late', 1) + th('Trailers', 1), pulRows) + more(ed.pull.length, pul.length, 'late-po', 'parts to pull in') : note('Nothing to pull in.'))
-    + band('One part from clear', `${n0(h.one)} blocked trailers need just one part · ${n0(groups.length)} part${groups.length === 1 ? '' : 's'} would clear them all`, T.green, '#15803D')
-    + (one.length ? grid(th('Part') + th('To do') + th('Clears', 1) + th('Trailers it clears (line, due)'), oneRows) + more(groups.length, one.length, 'blockers', 'parts that clear a trailer') : note('No trailer is held up by just one part.'));
+  // 3. the five parts that clear the most trailers on their own, then the five that hold the most
+  const og = {}; ed.one.forEach((r) => { (og[r.code] || (og[r.code] = { ...r, t: [] })).t.push(r); });
+  const wins = Object.values(og).sort((a, b) => b.t.length - a.t.length || a.t[0].due.localeCompare(b.t[0].due)).slice(0, 5);
+  const inWins = new Set(wins.map((w) => w.code));
+  const big = [...ed.order.map((r) => ({ ...r, act: r.noPO ? 'Order (no PO)' : 'Order more' })), ...ed.pull.map((r) => ({ ...r, act: 'Pull in PO ' + (r.po || '').split(',')[0] }))]
+    .filter((r) => r.trs && !inWins.has(r.code)).sort((a, b) => b.trs - a.trs || (a.need || '9999').localeCompare(b.need || '9999') || a.code.localeCompare(b.code)).slice(0, 5);
+  const pt = (r) => td(`<b>${esc(r.code)}</b> ${esc(String(r.desc || '').slice(0, 24).trim())}`);
+  const sup = (v) => { v = v && v !== 'Unknown' ? v.replace(/,?\s+(COMPANY|CORPORATION|CORP|CO|INC|LLC)\b\.?(,?\s+INC\.?)?$/i, '') : '—'; return td(esc(v.length > 21 ? v.slice(0, 20).trim() + '…' : v), 'white-space:nowrap'); };
+  const act = band('Do these first', 'each part clears trailers on its own', T.green, '#15803D')
+    + (wins.length ? grid(th('Part') + th('To do') + th('Supplier') + th('Clears'), wins.map((w, i) => { const od = w.t.filter((x) => x.due < ed.today).length;
+      return zrow(i, pt(w) + td(`<b>${esc(w.act)}</b>`) + sup(w.vendor) + td(`<b>${w.t.length} trailer${w.t.length === 1 ? '' : 's'}</b>${od ? ` <b style="color:#B91C1C">(${od} overdue)</b>` : ''}`, 'white-space:nowrap')); }).join('')) : note('No trailer is held up by just one part.'))
+    + band('Holding up the most trailers', 'most of these trailers are short other parts too', T.orange, '#C2410C')
+    + (big.length ? grid(th('Part') + th('To do') + th('Supplier') + th('Needed') + th('Holds', 1), big.map((r, i) => zrow(i, pt(r) + td(`<b>${esc(r.act)}</b>`) + sup(r.vendor) + td(day(r.need), 'white-space:nowrap') + td(`<b>${r.trs}</b>`, 'text-align:right'))).join('')) : note('No part is holding up a trailer.'));
 
-  // 4. by line
-  const pl = p && p.byLine ? Object.fromEntries(p.byLine.map((b) => [b.line, b])) : {};
-  const lineRows = ed.byLine.map((b, i) => zrow(i, td(`<b>${esc(b.line)}</b>`) + td(b.open, 'text-align:right')
-    + td(`<b style="color:${b.risk ? '#C2410C' : '#15803D'}">${b.risk}</b> ${pl[b.line] ? delta(b.risk, pl[b.line].risk) : ''}`, 'text-align:right;white-space:nowrap')
-    + td(b.overdue ? `<b style="color:#B91C1C">${b.overdue}</b>` : '—', 'text-align:right') + td(b.one || '—', 'text-align:right')
-    + td(day(b.next), 'white-space:nowrap') + td(b.top ? `<b>${esc(b.top.code)}</b> · ${b.top.n} trailer${b.top.n === 1 ? '' : 's'}<br><span style="font-size:11px">${esc(String(b.top.desc).slice(0, 30))}</span>` : '—'))).join('');
-  const lines = band('By line', `due in the next ${ed.weeks} weeks or overdue`, T.blue, '#1D4ED8')
-    + grid(th('Line') + th('Open', 1) + th('Blocked', 1) + th('Overdue', 1) + th('1 part away', 1) + th('Next blocked due') + th('Part holding up the most'), lineRows);
+  // 4. by line: one row
+  const lines = band('By line', 'blocked of open', T.blue, '#1D4ED8')
+    + (ed.byLine.length > 8
+      ? grid(th('Line') + th('Open', 1) + th('Blocked', 1) + th('Overdue', 1), ed.byLine.map((b, i) => zrow(i, td(`<b>${esc(b.line)}</b>`) + td(b.open, 'text-align:right') + td(`<b>${b.risk}</b>`, 'text-align:right') + td(b.overdue || '—', 'text-align:right'))).join(''))
+      : grid(ed.byLine.map((b) => th(esc(b.line))).join(''), `<tr>${ed.byLine.map((b) => td(`<b style="font-size:15px;color:${b.risk ? '#C2410C' : '#15803D'}">${b.risk}</b> of ${b.open}${b.overdue ? `<br><b style="font-size:11px;color:#B91C1C">${b.overdue} overdue</b>` : ''}`)).join('')}</tr>`));
 
   // 5. weekly extras: 4-week trend, push out / cancel, suppliers to call
   let wk = '';
@@ -204,11 +177,11 @@ export function buildActionEmail(ed, prev, trend, info) {
     const iso = (ms) => new Date(ms).toISOString().slice(0, 10), t0 = Date.parse(ed.today + 'T00:00:00Z');
     const pick = (back) => { const cut = iso(t0 - back * 7 * 86400000), from = iso(t0 - (back + 1) * 7 * 86400000); return days.filter((d) => d.date <= cut && d.date > from).slice(-1)[0] || null; };
     const cols = [0, 1, 2, 3, 4].map((b) => [b, b ? pick(b) : { date: ed.today, shortNow: h.shortNow, trailers: { risk: h.risk, overdue: h.overdue }, expedite: h.pull, email: { head: h } }]);
-    const R = [['Parts short now', (d) => d.shortNow], ['Trailers blocked', (d) => d.trailers && d.trailers.risk], ['Overdue and blocked', (d) => d.trailers && d.trailers.overdue], ['Parts to order', (d) => d.email && d.email.head ? d.email.head.order : null], ['Parts to pull in', (d) => d.expedite]];
+    const R = [['Parts short now', (d) => d.shortNow], ['Trailers blocked', (d) => d.trailers && d.trailers.risk], ['Overdue and blocked', (d) => d.trailers && d.trailers.overdue], ['Parts to order', (d) => d.email && d.email.head ? d.email.head.orderT : null], ['Parts to pull in', (d) => d.email && d.email.head ? d.email.head.pullT : null]];
     const trRows = R.map(([l, f], i) => zrow(i, td(`<b>${l}</b>`) + cols.map(([, d]) => td(d && f(d) != null ? n0(f(d)) : '—', 'text-align:right')).join(''))).join('');
     const supRows = ed.pullSup.map((o, i) => zrow(i, td(`<b>${esc(o.v)}</b>`) + td(o.n, 'text-align:right') + td(o.trs, 'text-align:right'))).join('');
     const pu = ed.puSum;
-    wk = band('Last 4 weeks', 'from the numbers saved each weekday', T.yellow, '#A16207')
+    wk = band('Last 4 weeks', 'from the numbers saved each weekday · order and pull in count parts holding up a trailer', T.yellow, '#A16207')
       + (days.length ? grid(th('') + cols.map(([b, d]) => th(b ? `${b} wk ago${d ? '<br>' + day(d.date) : ''}` : `Now<br>${day(ed.today)}`, 1)).join(''), trRows) : note('No saved days yet.'))
       + band('Suppliers to call', 'the most parts to pull in', T.purple, '#6D28D9')
       + (supRows ? grid(th('Supplier') + th('Parts to pull in', 1) + th('Trailers held', 1), supRows) : note('No supplier has a part to pull in.'))
@@ -234,11 +207,11 @@ ${changed}
 ${act}
 ${lines}
 ${wk}
-<tr><td style="padding:18px 0 4px">${btn('late-po', 'Expedite')}${btn('actions', 'Purchasing Queue')}${btn('blockers', 'Build Blockers')}${btn('suppliers', 'Supplier Sheets')}</td></tr>
+<tr><td style="padding:14px 0 2px">${btn('overview', 'Open the dashboard')}${btn('blockers', 'Build Blockers')}${btn('late-po', 'Expedite')}${btn('actions', 'Purchasing Queue')}</td></tr>
 <tr><td style="${F}font-size:11px;color:${C.text};line-height:1.5;padding-top:6px">${info.pdf ? 'The full Line Report is attached as a PDF. ' : (info.pdfError ? 'The PDF could not be made today; open the dashboard for the full report. ' : '')}${esc(info.settingsLine || '')}<br>
 A trailer is blocked when a part it needs goes short in the MRP by its build week. Sent automatically by the MRP Dashboard.</td></tr>
 </table></td></tr></table></td></tr></table></body></html>`;
   const dd = (now, before) => before == null || now === before ? '' : ` (${now > before ? '▲' : '▼'}${Math.abs(now - before)})`;
-  const subject = `${weekly ? 'Weekly' : 'Daily'} report · ${day(ed.today)} · ${n0(h.shortNow)} short now${dd(h.shortNow, ph && ph.shortNow)} · ${n0(h.overdue)} overdue trailers${dd(h.overdue, ph && ph.overdue)} · ${n0(h.one)} one part from clear`;
+  const subject = `${weekly ? 'Weekly' : 'Daily'} report · ${day(ed.today)} · ${n0(h.risk)} trailers blocked${dd(h.risk, ph && ph.risk)} · ${n0(h.overdue)} of them overdue${dd(h.overdue, ph && ph.overdue)} · ${n0(h.one)} one part from clear`;
   return { html, subject };
 }
